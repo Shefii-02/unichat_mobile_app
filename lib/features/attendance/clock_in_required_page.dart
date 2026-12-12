@@ -233,7 +233,13 @@ class ClockInRequiredPage extends ConsumerWidget {
       action: onBreak ? 'break_end' : 'clock_in',
       settings: settings,
     );
-    ref.invalidate(hrAttendanceMeProvider);
+    // Re-read today's attendance and WAIT for it before leaving — otherwise Home opens on the copy cached at login
+    // ("not clocked in") and keeps showing the Clock in swipe after the person already clocked in.
+    ref.invalidate(dashboardMeProvider);
+    ref.invalidate(attendanceCalendarProvider);
+    try {
+      final _ = await ref.refresh(hrAttendanceMeProvider.future);
+    } catch (_) {}
     // Refresh regardless of `ok` — a failure like "Already clocked in today"
     // means our cached gate state was stale, not that the user is still
     // blocked, so re-check rather than leaving them stuck on this page.

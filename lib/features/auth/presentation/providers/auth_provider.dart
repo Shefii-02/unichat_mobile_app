@@ -59,6 +59,18 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     await LocalStorage.setJson(LocalStorage.kUser, user.toJson());
   }
 
+  /// Re-reads the signed-in user from the server (e.g. "I renewed — check again" on the plan-expired page).
+  /// Returns false when offline / the call failed, leaving the current state alone.
+  Future<bool> refreshSelf() async {
+    try {
+      final fresh = await ref.read(authRepositoryProvider).validateToken();
+      if (state.value?.id == fresh.id) state = AsyncData(fresh);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Called by the device-login flow once `claim` has persisted the session.
   void adopt(UserModel user) {
     state = AsyncData(user);

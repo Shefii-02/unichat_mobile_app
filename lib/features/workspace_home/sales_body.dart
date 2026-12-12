@@ -12,13 +12,35 @@ import 'package:unichat_mobile_app/features/leads/presentation/pages/leads_page.
 import 'package:unichat_mobile_app/features/workspace_home/sales_feed.dart';
 import 'package:unichat_mobile_app/features/workspace_home/ws_style.dart';
 
-/// Sales workspace Home. A team head / manager sees the team view; a plain sales member sees their own day.
-class SalesBody extends ConsumerWidget {
+/// Sales workspace Home. A plain sales member sees their own day (My leads, follow-ups, calls); a team head / manager gets a My | Team switch.
+class SalesBody extends ConsumerStatefulWidget {
   const SalesBody({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SalesBody> createState() => _SalesBodyState();
+}
+
+class _SalesBodyState extends ConsumerState<SalesBody> {
+  bool _team = false;
+
+  @override
+  Widget build(BuildContext context) {
     final head = PermissionGuard.isManager || PermissionGuard.can('staff.view') || PermissionGuard.can('hr.manage');
-    return head ? const _SalesTeam() : const _SalesStaff();
+    if (!head) return const _SalesStaff();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [ButtonSegment(value: false, label: Text('My leads')), ButtonSegment(value: true, label: Text('Team'))],
+            selected: {_team},
+            onSelectionChanged: (v) => setState(() => _team = v.first),
+          ),
+        ),
+      ),
+      _team ? const _SalesTeam() : const _SalesStaff(),
+    ]);
   }
 }
 
@@ -47,6 +69,7 @@ class _SalesTeam extends ConsumerWidget {
         actions: [WsHeroButton('Start follow-ups', () => context.goToRoute('/crm-followups')), WsHeroButton('Plan day', () => context.goToRoute('/crm-tasks'), filled: false)],
       ),
       const WsAttendance(afterPunchOnly: true),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: OutlinedButton.icon(onPressed: () => context.push('/team-day'), icon: const Icon(Icons.insights_rounded, size: 18), label: const Text('Team day overview — by date and person'))),
       SalesFeed(onChanged: () => ref.invalidate(wsHomeProvider('sales'))),
       WsTiles([
         ('Leads', fmtNum(asMap(k?['leads'])?['total']), '${fmtNum(asMap(k?['leads'])?['new_today'])} new today', tintPeach, () => context.goToRoute('/leads')),
@@ -139,6 +162,18 @@ class _SalesStaff extends ConsumerWidget {
           action(Icons.people_alt_outlined, 'Contacts', tintGreen, () => context.push('/contacts')),
           const SizedBox(width: 8),
           action(Icons.call_outlined, 'Call logs', tintPeach, () => context.push('/call-logs')),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Row(children: [
+          action(Icons.today_rounded, 'My Day', tintAmber, () => context.push('/my-day')),
+          const SizedBox(width: 8),
+          action(Icons.card_giftcard_rounded, 'Earnings', tintGreen, () => context.push('/my-earnings')),
+          const SizedBox(width: 8),
+          action(Icons.edit_note_rounded, 'Day report', tintLavender, () => context.push('/day-report')),
+          const SizedBox(width: 8),
+          action(Icons.place_outlined, 'Visits', tintBlue, () => context.push('/field-visits')),
         ]),
       ),
       // My chats by channel — round icons with how many are assigned to me; tap for the list (a number / account picker first when there are several).

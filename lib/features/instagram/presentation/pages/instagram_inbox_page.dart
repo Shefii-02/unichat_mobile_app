@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unichat_mobile_app/features/modules/module_providers.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
@@ -88,7 +89,7 @@ class InstagramInboxPage extends ConsumerWidget {
             const SizedBox(height: 8),
             // Whole thread — bot, flow, AI, staff and Instagram-app messages all land here.
             SizedBox(
-              height: 260,
+              height: 380,
               child: FutureBuilder<Map<String, dynamic>>(
                 future: Api.one('/instagram/conversations/${c['id']}'),
                 builder: (ctx, snap) {
@@ -131,11 +132,7 @@ class InstagramInboxPage extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(str(m['text'], ''),
-                                    style: TextStyle(
-                                        color: m['direction'] == 'out'
-                                            ? Colors.white
-                                            : null)),
+                                _igMessageBody(ctx, m),
                                 if (m['direction'] == 'out' &&
                                     labels[m['source']] != null)
                                   Text(labels[m['source']]!,
@@ -281,4 +278,47 @@ class _IgInboxTabState extends ConsumerState<_IgInboxTab> {
       ),
     ]);
   }
+}
+
+
+/// Our own sends store [{type,url}]; Meta's inbound attachments arrive as [{type,payload:{url}}].
+List<({String type, String url})> _igMedia(Map m) {
+  final a = m['attachments'];
+  if (a is! List) return const [];
+  return [
+    for (final x in a.whereType<Map>())
+      (type: '${x['type'] ?? 'file'}', url: '${x['url'] ?? (x['payload'] is Map ? (x['payload'] as Map)['url'] : '') ?? ''}'),
+  ].where((e) => e.url.isNotEmpty).toList();
+}
+
+/// What one Instagram message looks like: its photos, videos, voice notes and files, then its words — and, when it has neither, a plain note
+/// instead of an empty bubble.
+Widget _igMessageBody(BuildContext context, Map m) {
+  final out = m['direction'] == 'out';
+  final fg = out ? Colors.white : null;
+  final media = _igMedia(m);
+  final text = '${m['text'] ?? ''}'.trim();
+  final labels = {'video': '🎬 Video', 'audio': '🎤 Voice message', 'file': '📎 File'};
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    for (final a in media)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: a.type == 'image'
+            ? GestureDetector(
+                onTap: () => launchUrl(Uri.parse(a.url), mode: LaunchMode.externalApplication),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(a.url, width: 200, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Text('📷 Photo', style: TextStyle(color: fg))),
+                ),
+              )
+            : InkWell(
+                onTap: () => launchUrl(Uri.parse(a.url), mode: LaunchMode.externalApplication),
+                child: Text('${labels[a.type] ?? '📎 ${a.type.isEmpty ? 'File' : a.type}'} — tap to open', style: TextStyle(color: fg, decoration: TextDecoration.underline)),
+              ),
+      ),
+    if (text.isNotEmpty) Text(text, style: TextStyle(color: fg)),
+    if (text.isEmpty && media.isEmpty)
+      Text("💬 A message Instagram doesn't let us show here (a story reply, share or unsupported item) — open it in Instagram.",
+          style: TextStyle(color: fg?.withValues(alpha: 0.85) ?? Colors.grey, fontStyle: FontStyle.italic, fontSize: 12.5)),
+  ]);
 }

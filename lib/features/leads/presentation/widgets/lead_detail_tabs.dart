@@ -1,5 +1,6 @@
 // The lead page's tabs — the same set as the web lead page: Contact & pipeline · Lead information · Chat · Referred by · Assigned staff ·
 // Category & labels · Campaigns (+ Installments, which lives in lead_installments.dart).
+import 'package:unichat_mobile_app/features/sales_tools/sales_tools.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:unichat_mobile_app/features/leads/lead_stage.dart';
@@ -131,6 +132,10 @@ class LeadContactCard extends StatelessWidget {
           action('Phone call', Icons.call_rounded, hidden ? null : () => launchUrl(Uri.parse('tel:+$digits'))   // only dials — logging the call is its own step (Log a call tab)
 , color: const Color(0xFF16A34A)),
           action('IVR call', Icons.dialpad_rounded, null),
+        ]),
+        Row(children: [
+          action('Quick message', Icons.bolt_rounded, hidden ? null : () => showQuickMessages(context, leadId: leadId, phone: phone, name: str(c['name'], phone)), color: const Color(0xFF25D366)),
+          action('Check in (visit)', Icons.place_rounded, () => checkInVisit(context, leadId), color: const Color(0xFFEA580C)),
         ]),
         Row(children: [
           action('WA Chat', Icons.chat_rounded, () => showLeadWaChat(context, leadId, str(c['name'], phone)), color: const Color(0xFF25D366)),

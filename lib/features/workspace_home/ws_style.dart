@@ -71,7 +71,7 @@ class WsAttendance extends ConsumerWidget {
       final clockedOut = today?['clock_out_at'] != null;
       if (!hadBreak && !clockedOut) return const SizedBox.shrink();
     }
-    return const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 0), child: AttendanceStatusCard());
+    return const AttendanceStatusCard(allowClockInAgain: false, outerPadding: EdgeInsets.fromLTRB(16, 16, 16, 0));
   }
 }
 

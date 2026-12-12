@@ -1,3 +1,4 @@
+import 'package:unichat_mobile_app/features/sales_tools/sales_tools.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +15,7 @@ import 'package:unichat_mobile_app/features/attendance/attendance_gate.dart';
 import 'package:unichat_mobile_app/features/attendance/clock_in_required_page.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/pages/splash_page.dart';
+import 'package:unichat_mobile_app/features/auth/presentation/pages/plan_expired_page.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/pages/login_page.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/pages/device_login_page.dart';
 import 'package:unichat_mobile_app/features/onboarding/onboarding_page.dart';
@@ -178,6 +180,9 @@ String _todayKey() {
 }
 
 const _publicRoutes = {'/splash', '/onboarding', '/auth', '/login'};
+
+/// The company's plan/trial has ended: this is the only screen the app shows (no purchase option here — renewing is done on the website).
+const _planExpiredRoute = '/plan-expired';
 
 /// Every user must clock in once per day — and end any open break — before
 /// touching any other screen (including a deep link from a push
@@ -436,6 +441,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/home';
       }
 
+      // Plan / trial over → nothing but the "plan expired" page; once renewed the page's "Check again" sends them back in.
+      if (loggedIn) {
+        final expired = auth.value?.planExpired ?? false;
+        if (expired && loc != _planExpiredRoute) return _planExpiredRoute;
+        if (!expired && loc == _planExpiredRoute) return '/home';
+      }
+
       // Every module route was previously reachable by direct navigation regardless of role —
       // AppModule.visible (permission-checked) only ever decided which tiles rendered on the
       // Home/More screens, never what the router itself would allow. A user without the
@@ -505,6 +517,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingPage()),
       GoRoute(path: '/auth', builder: (_, __) => const DeviceLoginPage()),
       GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
+      GoRoute(path: _planExpiredRoute, builder: (_, __) => const PlanExpiredPage()),
 
       // StatefulShellRoute (not a plain ShellRoute) — each tab keeps its own Navigator/state
       // in an IndexedStack behind ONE persistent Scaffold+BottomNavigationBar. A plain
@@ -630,6 +643,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Calls logged on leads, with incoming / outgoing / missed / received + date-range filters (Sales dashboard quick action)
       // Profile → Display: theme, full-screen, and the floating sticky-notes / to-do buttons
       GoRoute(path: '/display', builder: (_, __) => const DisplayPage()),
+      GoRoute(path: '/team-day', builder: (_, __) => const TeamDayPage()),
+      GoRoute(path: '/my-day', builder: (_, __) => const MyDayPage()),
+      GoRoute(path: '/my-earnings', builder: (_, __) => const MyEarningsPage()),
+      GoRoute(path: '/day-report', builder: (_, __) => const DayReportPage()),
+      GoRoute(path: '/field-visits', builder: (_, __) => const FieldVisitsPage()),
       GoRoute(path: '/call-logs', builder: (_, s) => CallLogsPage(direction: s.uri.queryParameters['dir'], today: s.uri.queryParameters['today'] == '1')),
       // Team chat (bottom "Chats" tab → list; these open full-screen over the shell).
       GoRoute(path: '/team-chat/new', builder: (_, __) => const NewChatPage()),

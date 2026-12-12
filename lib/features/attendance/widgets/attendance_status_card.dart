@@ -14,7 +14,13 @@ import 'package:unichat_mobile_app/features/modules/module_providers.dart';
 /// stats, and the clock-in / take-break / clock-out actions. Shared by Home (as a
 /// preview) and the full Attendance screen, so the clock-in/out logic lives in one place.
 class AttendanceStatusCard extends ConsumerWidget {
-  const AttendanceStatusCard({super.key});
+  const AttendanceStatusCard({super.key, this.allowClockInAgain = true, this.outerPadding = EdgeInsets.zero});
+
+  /// false on Home: the card only appears while there is something to do — Clock in (first or a later session) or End break. While a session is running it is hidden; after a clock-out it shows the clock-out time and Clock in again.
+  final bool allowClockInAgain;
+
+  /// Space around the card, applied only while it is visible (so a hidden card leaves no gap).
+  final EdgeInsets outerPadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,6 +52,8 @@ class AttendanceStatusCard extends ConsumerWidget {
         final lastBreakIn = dashAttendance?['last_break_in'];
         final lastBreakOut = dashAttendance?['last_break_out'];
 
+        if (!allowClockInAgain && clockedIn && !onBreak) return const SizedBox.shrink();
+
         final Color cardBg;
         final Color dotColor;
         final String title;
@@ -56,7 +64,7 @@ class AttendanceStatusCard extends ConsumerWidget {
         } else if (dayDone) {
           cardBg = M.attBg;
           dotColor = context.mutedColor;
-          title = 'Clocked out';
+          title = today['clock_out_at'] != null ? 'Clocked out at ${time12(today['clock_out_at'])}' : 'Clocked out';
         } else if (clockedIn) {
           cardBg = M.attBg;
           dotColor = M.attDot;
@@ -67,7 +75,9 @@ class AttendanceStatusCard extends ConsumerWidget {
           title = 'Not clocked in';
         }
 
-        return Container(
+        return Padding(
+          padding: outerPadding,
+          child: Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
           decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(14)),
@@ -119,15 +129,17 @@ class AttendanceStatusCard extends ConsumerWidget {
                   onSwipe: () => _run(context, ref, onBreak ? 'break_end' : 'break_start', settings),
                 ),
                 const SizedBox(height: 8),
-                SwipeActionButton(
-                  label: 'Clock out',
-                  icon: Icons.logout_rounded,
-                  color: M.attMuted,
-                  enabled: !onBreak,
-                  onSwipe: () => _run(context, ref, 'clock_out', settings),
-                ),
+                if (allowClockInAgain)
+                  SwipeActionButton(
+                    label: 'Clock out',
+                    icon: Icons.logout_rounded,
+                    color: M.attMuted,
+                    enabled: !onBreak,
+                    onSwipe: () => _run(context, ref, 'clock_out', settings),
+                  ),
               ],
             ],
+          ),
           ),
         );
       },

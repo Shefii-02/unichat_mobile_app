@@ -25,7 +25,7 @@ class DisplayPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Display')),
       body: ListView(children: [
-        _section('Appearance', const [ThemeTile(), EdgeToEdgeTile()]),
+        _section('Appearance', const [ThemeTile(), EdgeToEdgeTile(), AutoCallLogTile()]),
         _section('Floating buttons', const [_NotesTile(), _TodoTile()]),
         const Padding(
           padding: EdgeInsets.all(16),

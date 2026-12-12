@@ -21,6 +21,8 @@
 
     <!-- Biometric unlock (local_auth) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- automatic call logging (Settings → Display → "Log my calls automatically"): reads the call history, only sends calls with my own leads -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG"/>
 
     <!-- Media attachments use the system Photo Picker (image_picker / file_picker),
          which needs no storage permission. Google Play forbids READ_MEDIA_IMAGES /

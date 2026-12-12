@@ -44,13 +44,14 @@ class _LeadsPageState extends State<LeadsPage> {
   int _seq = 0;               // numbers each request, so a slow older answer never overwrites a newer one
   String? _error;             // why the last load failed (shown with a Retry button instead of a silent empty list)
   bool? _tabActive;           // whether this tab is the one on screen (the bottom-nav tabs stay alive underneath)
+  bool _mineOnly = false;   // Company Admin etc.: only the leads assigned to me (the Sales workspace is always this)
   bool _onlyStarred = false;   // show only the leads I starred
   int _page = 1;
   bool _hasMore = true;
   final _searchCtrl = TextEditingController();
   ProviderSubscription<String?>? _wsSub;
-  Map<String, int> _counts = const {}; // stage → leads
-  int _missed = 0; // follow-ups past their time
+  Map<String, dynamic> _an = const {}; // GET /leads/analytics — the numbers on the summary cards
+  String _card = ''; // the summary card (or sub-card) tapped: '' = none. Same keys as the web Leads page.
 
   @override
   void initState() {
@@ -67,35 +68,45 @@ class _LeadsPageState extends State<LeadsPage> {
     );
   }
 
-  /// Stage counts (GET /leads/dashboard) and missed follow-ups (GET /tasks/dashboard) for the status tiles. Best effort — tiles show "—" if either fails.
+  /// The id whose leads are listed — the signed-in person in the Sales workspace / "My leads", otherwise everyone's.
+  int? _ownerId() {
+    final box = ProviderScope.containerOf(context, listen: false);
+    return (box.read(activeWorkspaceProvider) == 'sales' || _mineOnly) ? box.read(authProvider).value?.id : null;
+  }
+
+  /// Numbers for the summary cards (GET /leads/analytics) — the same call the web page uses, so a card's number is exactly what its tap lists.
+  /// Best effort: the cards show "—" if it fails.
   Future<void> _loadCounts() async {
     try {
-      final d = await Api.one('/leads/dashboard');
-      final lists = (d['lists'] as List?) ?? const [];
-      final byStage = lists.whereType<Map>().firstWhere(
-        (l) => '${l['title']}'.toLowerCase() == 'by stage',
-        orElse: () => const {},
-      );
-      final counts = <String, int>{};
-      for (final r
-          in (byStage['rows'] as List? ?? const []).whereType<List>()) {
-        if (r.length > 1)
-          counts['${r[0]}'
-                  .toLowerCase()
-                  .replaceAll(' ', '_')
-                  .replaceAll('-', '_')] =
-              (r[1] as num).toInt();
-      }
-      if (mounted) setState(() => _counts = counts);
+      final myId = _ownerId();
+      final res = await DioClient.laravelDio.get('/leads/analytics', queryParameters: {if (myId != null) 'staff_id': myId});
+      final a = (res.data as Map?)?['analytics'];
+      if (mounted && a is Map) setState(() => _an = Map<String, dynamic>.from(a));
     } catch (_) {}
-    try {
-      final t = await Api.one('/tasks/dashboard');
-      final k = ((t['kpis'] as List?) ?? const []).whereType<Map>().firstWhere(
-        (e) => '${e['label']}'.toLowerCase() == 'overdue',
-        orElse: () => const {},
-      );
-      if (mounted) setState(() => _missed = (k['value'] as num?)?.toInt() ?? 0);
-    } catch (_) {}
+  }
+
+  /// What a tapped card asks the server for. Mirrors LeadsPage.tsx's `viewFilters` so web and mobile list the same leads.
+  Map<String, dynamic> _cardFilters() {
+    final d = DateTime.now();
+    final today = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final t = {'created_from': today, 'created_to': today};
+    switch (_card) {
+      case 'unassigned': return {'unassigned': 1};
+      case 'assigned': return {'assigned': 1};
+      case 'new': return t;
+      case 'new_assigned': return {...t, 'assigned': 1};
+      case 'new_unassigned': return {...t, 'unassigned': 1};
+      case 'contacts': return t;
+      case 'contacts_pending': return {...t, 'contacted': 0};
+      case 'contacts_done': return {...t, 'contacted': 1};
+      case 'fu_today': return {'followup': 'today_all'};
+      case 'fu_today_pending': return {'followup': 'today_pending'};
+      case 'fu_today_done': return {'followup': 'today_done'};
+      case 'fu_missed': return {'followup': 'missed_all'};
+      case 'fu_missed_pending': return {'followup': 'missed_pending'};
+      case 'fu_missed_done': return {'followup': 'missed_done'};
+      default: return const {};
+    }
   }
 
   // The Leads tab lives on in the bottom bar after it was built. When it comes back on screen (e.g. tapping "My leads" on Home), reload so
@@ -129,11 +140,7 @@ class _LeadsPageState extends State<LeadsPage> {
       // In the Sales workspace the list is only the leads assigned to this person
       // listen: false — the very first load runs inside initState, where subscribing to an inherited widget is not allowed (it threw, so the
       // first load always ended in "Something went wrong" and only Retry, after the page was built, worked)
-      final box = ProviderScope.containerOf(context, listen: false);
-      final myId =
-          box.read(activeWorkspaceProvider) == 'sales'
-              ? box.read(authProvider).value?.id
-              : null;
+      final myId = _ownerId();
       final params = {
         'page': _page,
         if (myId != null) 'assigned_to': myId,
@@ -142,6 +149,7 @@ class _LeadsPageState extends State<LeadsPage> {
         if (_onlyStarred) 'starred': 1,
         if (_searchCtrl.text.trim().isNotEmpty)
           'search': _searchCtrl.text.trim(),
+        ..._cardFilters(),   // a card narrows the list further
       };
       final res = await DioClient.laravelDio.get(
         '/leads',
@@ -197,14 +205,26 @@ class _LeadsPageState extends State<LeadsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    widget.title ?? 'Leads',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                  Row(children: [
+                    InkResponse(
+                      onTap: () => context.canPop() ? context.pop() : context.go('/home'),
+                      radius: 20,
+                      child: const Padding(
+                        padding: EdgeInsets.only(right: 10),
+                        child: Icon(Icons.arrow_back_rounded, color: Colors.white, size: 22),
+                      ),
                     ),
-                  ),
+                    Expanded(
+                      child: Text(
+                        widget.title ?? (_mineOnly || ProviderScope.containerOf(context, listen: false).read(activeWorkspaceProvider) == 'sales' ? 'My leads' : 'All leads'),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ]),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -300,80 +320,96 @@ class _LeadsPageState extends State<LeadsPage> {
     );
   }
 
-  /// Lead status tiles — New / Follow-up / Missed / Closed — each a shortcut to that filter (Missed opens the follow-ups list).
+  /// Summary cards — each has a headline number and the two parts it splits into. Tap any number to list exactly those leads (same cards as the web Leads page).
   Widget _statusTiles() {
-    Widget tile(
-      String label,
-      int? n,
-      Tint t,
-      VoidCallback onTap, {
-      bool selected = false,
-    }) => Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: t.$1,
-            borderRadius: BorderRadius.circular(12),
-            border: selected ? Border.all(color: t.$2, width: 1.5) : null,
-          ),
-          child: Column(
-            children: [
-              Text(
-                n == null ? '—' : '$n',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: t.$2,
-                ),
-              ),
-              Text(label, style: TextStyle(fontSize: 10, color: t.$3)),
-            ],
-          ),
-        ),
-      ),
-    );
-    void pick(String? stage) {
-      setState(() => _stage = stage);
+    final a = _an;
+    Map<String, dynamic> m(String k) => (a[k] is Map) ? Map<String, dynamic>.from(a[k] as Map) : const {};
+    int? n(Object? v) => a.isEmpty ? null : ((v as num?)?.toInt() ?? 0);
+    final tot = n(a['total']);
+    final un = n(a['unassigned']);
+    final nt = m('new_today'), ct = m('contacts_today'), ft = m('followups_today'), fm = m('followups_missed');
+    // (title, head key, head value, [(key, label, value, tint)])
+    final cards = <(String, String, int?, List<(String, String, int?, Tint)>)>[
+      if (!_mineOnly && ProviderScope.containerOf(context, listen: false).read(activeWorkspaceProvider) != 'sales')
+        ('All leads', 'all', tot, [
+          ('unassigned', 'Unassigned', un, tintAmber),
+          ('assigned', 'Assigned', n(a['assigned']) ?? (tot == null || un == null ? null : (tot - un).clamp(0, tot)), tintPeach),
+        ]),
+      ('New today', 'new', n(nt['total']), [
+        ('new_assigned', 'Assigned', n(nt['assigned']), tintPeach),
+        ('new_unassigned', 'Unassigned', n(nt['unassigned']), tintAmber),
+      ]),
+      ("Today's contacts", 'contacts', n(ct['total']), [
+        ('contacts_pending', 'Pending', n(ct['pending']), tintAmber),
+        ('contacts_done', 'Completed', n(ct['completed']), tintGreen),
+      ]),
+      ("Today's follow-ups", 'fu_today', n(ft['total']), [
+        ('fu_today_pending', 'Pending', n(ft['pending']), tintAmber),
+        ('fu_today_done', 'Completed', n(ft['completed']), tintGreen),
+      ]),
+      ('Missed follow-ups', 'fu_missed', n(fm['total']), [
+        ('fu_missed_pending', 'Pending', n(fm['pending']), tintRed),
+        ('fu_missed_done', 'Completed late', n(fm['completed']), tintGreen),
+      ]),
+    ];
+    // one card at a time; tapping the lit one again, or "All leads", clears it — and it replaces the stage pick
+    void pick(String k) {
+      setState(() {
+        _card = (k == 'all' || _card == k) ? '' : k;
+        _stage = null;
+      });
       _load(reset: true);
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Row(
-        children: [
-          tile(
-            'New',
-            _counts['new'],
-            tintPeach,
-            () => pick('new'),
-            selected: _stage == 'new',
+    Widget part(String key, String label, int? v, Tint t) => Expanded(
+      child: GestureDetector(
+        onTap: () => pick(key),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+          decoration: BoxDecoration(
+            color: t.$1,
+            borderRadius: BorderRadius.circular(8),
+            border: _card == key ? Border.all(color: t.$2, width: 1.5) : null,
           ),
-          const SizedBox(width: 8),
-          tile(
-            'Follow-up',
-            _counts['follow_up'],
-            tintAmber,
-            () => pick('follow_up'),
-            selected: _stage == 'follow_up',
-          ),
-          const SizedBox(width: 8),
-          tile(
-            'Missed',
-            _missed,
-            tintRed,
-            () => context.push('/crm-followups'),
-          ),
-          const SizedBox(width: 8),
-          tile(
-            'Closed',
-            _counts['enrolled'],
-            tintGreen,
-            () => pick('enrolled'),
-            selected: _stage == 'enrolled',
-          ),
-        ],
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.5, color: t.$3)),
+            Text(v == null ? '—' : '$v', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.$2)),
+          ]),
+        ),
+      ),
+    );
+
+    return SizedBox(
+      height: 112,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        scrollDirection: Axis.horizontal,
+        itemCount: cards.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final c = cards[i];
+          final lit = c.$2 == 'all' ? _card == '' : (_card == c.$2 || c.$4.any((p) => p.$1 == _card));
+          return Container(
+            width: 190,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: lit ? M.lavenderMuted : context.lineColor, width: lit ? 1.6 : 1),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => pick(c.$2),
+                child: Row(children: [
+                  Expanded(child: Text(c.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: context.mutedColor))),
+                  Text(c.$3 == null ? '—' : '${c.$3}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+              const SizedBox(height: 6),
+              Row(children: [part(c.$4[0].$1, c.$4[0].$2, c.$4[0].$3, c.$4[0].$4), const SizedBox(width: 6), part(c.$4[1].$1, c.$4[1].$2, c.$4[1].$3, c.$4[1].$4)]),
+            ]),
+          );
+        },
       ),
     );
   }
@@ -431,10 +467,29 @@ class _LeadsPageState extends State<LeadsPage> {
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         scrollDirection: Axis.horizontal,
-        itemCount: _stageFilters.length + 1,
+        itemCount: _stageFilters.length + 2,
         separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (_, i) {
           if (i == 0) {
+            final inSales = ProviderScope.containerOf(context, listen: false).read(activeWorkspaceProvider) == 'sales';
+            final on = _mineOnly || inSales;
+            return FilterChip(
+              avatar: Icon(Icons.person_rounded, size: 16, color: on ? M.lavenderMuted : context.mutedColor),
+              label: const Text('My leads'),
+              selected: on,
+              onSelected: inSales ? null : (v) {
+                setState(() => _mineOnly = v);
+                _load(reset: true);
+                _loadCounts();
+              },
+              showCheckmark: false,
+              backgroundColor: Colors.transparent,
+              selectedColor: Colors.transparent,
+              side: BorderSide(color: on ? M.lavenderMuted : context.lineColor, width: on ? 1.6 : 1),
+              labelStyle: TextStyle(color: on ? M.lavenderMuted : context.mutedColor, fontSize: 11.5, fontWeight: on ? FontWeight.w700 : FontWeight.w500),
+            );
+          }
+          if (i == 1) {
             return FilterChip(
               avatar: Icon(_onlyStarred ? Icons.star_rounded : Icons.star_outline_rounded, size: 16, color: _onlyStarred ? const Color(0xFFF59E0B) : context.mutedColor),
               label: const Text('Starred'),
@@ -450,14 +505,14 @@ class _LeadsPageState extends State<LeadsPage> {
               labelStyle: TextStyle(color: _onlyStarred ? const Color(0xFF92400E) : context.mutedColor, fontSize: 11.5, fontWeight: _onlyStarred ? FontWeight.w700 : FontWeight.w500),
             );
           }
-          final f = _stageFilters[i - 1];
+          final f = _stageFilters[i - 2];
           final sel = _stage == f.$2;
           final theme = Theme.of(context);
           return ChoiceChip(
             label: Text(f.$1),
             selected: sel,
             onSelected: (_) {
-              setState(() => _stage = f.$2);
+              setState(() { _stage = f.$2; _card = ''; });
               _load(reset: true);
             },
             showCheckmark: false,

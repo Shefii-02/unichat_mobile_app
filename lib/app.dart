@@ -6,6 +6,7 @@ import 'package:overlay_support/overlay_support.dart';
 import 'package:unichat_mobile_app/core/network/dio_client.dart';
 import 'package:unichat_mobile_app/core/router/app_router.dart';
 import 'package:unichat_mobile_app/core/services/heartbeat_service.dart';
+import 'package:unichat_mobile_app/core/services/call_sync_service.dart';
 import 'package:unichat_mobile_app/core/theme/app_theme.dart';
 import 'package:unichat_mobile_app/core/theme/theme_provider.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/providers/auth_provider.dart';
@@ -21,6 +22,8 @@ class _FlowexaAppState extends ConsumerState<FlowexaApp> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && ref.read(authProvider).value != null) PushService.instance.resync();
+    // coming back to the app (usually right after a call): log the phone's new calls with my leads
+    if (state == AppLifecycleState.resumed && ref.read(authProvider).value != null) CallSyncService.instance.sync();
   }
 
   @override
@@ -46,7 +49,7 @@ class _FlowexaAppState extends ConsumerState<FlowexaApp> with WidgetsBindingObse
     ref.listen(authProvider, (prev, next) {
       final was = prev?.value != null;
       final now = next.value != null;
-      if (now && !was) PushService.instance.register();
+      if (now && !was) { PushService.instance.register(); CallSyncService.instance.sync(); }
     });
     final router = ref.watch(routerProvider);
     final mode = ref.watch(themeModeProvider);

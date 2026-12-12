@@ -19,6 +19,18 @@ class UserModel {
   /// `null` = unknown / no plan restriction → everything shown.
   final List<String>? entitledModules;
 
+  /// The company's plan / trial has ended (past the grace days) — the app shows only the "plan expired" page.
+  final bool planLocked;
+  final String? planName;
+  final String? planEndedAt;   // ISO date
+
+  /// Locked by the server, or the end date has passed since the app last asked (checked on every navigation).
+  bool get planExpired {
+    if (planLocked) return true;
+    final d = planEndedAt == null ? null : DateTime.tryParse(planEndedAt!);
+    return d != null && d.isBefore(DateTime.now());
+  }
+
   const UserModel({
     required this.id,
     required this.name,
@@ -33,6 +45,9 @@ class UserModel {
     required this.permissions,
     this.accessSections = const [],
     this.entitledModules,
+    this.planLocked = false,
+    this.planName,
+    this.planEndedAt,
   });
 
   // Parses the raw user object (already unwrapped — just the "user" map)
@@ -54,6 +69,9 @@ class UserModel {
       entitled = (ent['modules'] as List).map((e) => e.toString()).toList();
     }
 
+    final subscription = company?['subscription'] as Map<String, dynamic>?;
+    final planMap = company?['plan'];
+
     return UserModel(
       id:              json['id'] as int,
       name:            json['name'] as String? ?? '',
@@ -68,6 +86,9 @@ class UserModel {
       permissions:     permissions,
       accessSections:  sections is List ? sections.map((e) => e.toString()).toList() : const [],
       entitledModules: entitled,
+      planLocked:      subscription?['locked'] == true,
+      planName:        subscription?['plan_name'] as String? ?? (planMap is Map ? planMap['name'] as String? : null),
+      planEndedAt:     subscription?['ends_at'] as String?,
     );
   }
 
@@ -86,5 +107,9 @@ class UserModel {
     'permissions':      permissions,
     'access_sections':  accessSections,
     if (entitledModules != null) 'entitlements': {'all': false, 'modules': entitledModules},
+    'company': {
+      'id': companyId,
+      'subscription': {'locked': planLocked, 'plan_name': planName, 'ends_at': planEndedAt},
+    },
   };
 }

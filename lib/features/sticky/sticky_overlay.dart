@@ -67,14 +67,18 @@ class StickyOverlay extends ConsumerWidget {
     final notes = ref.watch(stickyNotesEnabledProvider);
     final todo = ref.watch(stickyTodoEnabledProvider);
     final base = child ?? const SizedBox.shrink();
-    if (user == null || locked || (!notes && !todo)) return base;
+    final show = user != null && !locked && (notes || todo);
+    // The page keeps the same place in the tree whether or not the sticky layer shows — otherwise the whole Home
+    // subtree is re-parented every time the setting / lock state flips.
     return Stack(
+      fit: StackFit.passthrough,
       children: [
-        base,
+        KeyedSubtree(key: const ValueKey('sticky-base'), child: base),
         // own Overlay so text fields in the cards have the ancestor they need (the app Navigator's is below us)
-        Overlay(initialEntries: [
-          OverlayEntry(builder: (_) => Material(type: MaterialType.transparency, child: _StickyLayer(userId: user.id, showNotes: notes, showTodo: todo))),
-        ]),
+        if (show)
+          Overlay(key: ValueKey('sticky-overlay-${user.id}'), initialEntries: [
+            OverlayEntry(builder: (_) => Material(type: MaterialType.transparency, child: _StickyLayer(userId: user.id, showNotes: notes, showTodo: todo))),
+          ]),
       ],
     );
   }
@@ -228,6 +232,7 @@ class _StickyLayerState extends State<_StickyLayer> {
           ),
       if (widget.showTodo && _todoOn)
         _TodoCard(
+          key: const ValueKey('card-todo'),
           userId: widget.userId,
           color: _defaultColor,
           focusSignal: _todoFocus,
@@ -238,6 +243,7 @@ class _StickyLayerState extends State<_StickyLayer> {
         ),
       if (widget.showNotes)
       _Bubble(
+        key: const ValueKey('bubble-notes'),
         icon: '📝', label: 'Sticky notes', color: _defaultColor, on: _notesOn, pos: notesPos, badge: _notes.length,
         onMove: (d) => _move('notes', d, screen, const Size(_bubble, _bubble), notesFallback),
         onMoveEnd: _persist,
@@ -248,6 +254,7 @@ class _StickyLayerState extends State<_StickyLayer> {
       ),
       if (widget.showTodo)
       _Bubble(
+        key: const ValueKey('bubble-todo'),
         icon: '✅', label: 'To-do list', color: _defaultColor, on: _todoOn, pos: todoPos,
         onMove: (d) => _move('todo', d, screen, const Size(_bubble, _bubble), todoFallback),
         onMoveEnd: _persist,
@@ -261,6 +268,7 @@ class _StickyLayerState extends State<_StickyLayer> {
 /// A draggable floating circle — the notes and the to-do circles are both this, so they look the same.
 class _Bubble extends StatelessWidget {
   const _Bubble({
+    super.key,
     required this.icon, required this.label, required this.color, required this.on, required this.pos,
     required this.onMove, required this.onMoveEnd, required this.onTap, this.badge = 0, this.pill, this.error, this.onErrorTap,
   });
@@ -470,7 +478,7 @@ class _NoteCardState extends State<_NoteCard> {
 }
 
 class _TodoCard extends StatefulWidget {
-  const _TodoCard({required this.userId, required this.color, required this.focusSignal, required this.pos, required this.onMove, required this.onMoveEnd, required this.onClose});
+  const _TodoCard({super.key, required this.userId, required this.color, required this.focusSignal, required this.pos, required this.onMove, required this.onMoveEnd, required this.onClose});
   final int userId;
   final Color color;
   final int focusSignal;
