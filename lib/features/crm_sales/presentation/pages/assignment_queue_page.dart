@@ -5,6 +5,8 @@ import "package:go_router/go_router.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
 import "package:unichat_mobile_app/features/leads/lead_stage.dart";
+import 'package:unichat_mobile_app/core/api/lead_assignments_api.dart';
+import 'package:unichat_mobile_app/core/api/staff_api.dart';
 
 // ══════════════════════════ Assignment Queue ══════════════════════════
 
@@ -35,8 +37,8 @@ class _AssignmentQueuePageState extends State<AssignmentQueuePage> {
     setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        Api.list('/lead-assignments', query: _status != null ? {'status': _status} : null),
-        Api.one('/lead-assignments/stats'),
+        LeadAssignmentsApi.list(query: _status != null ? {'status': _status} : null),
+        LeadAssignmentsApi.stats(),
       ]);
       setState(() {
         _rows = results[0] as List<Rec>;
@@ -127,17 +129,17 @@ class _AssignmentCard extends StatelessWidget {
           ? RowMenu(items: [
               if (row['offered_to_me'] == true) ...[
                 ('Accept', Icons.check_rounded, () async {
-                  final ok = await runAction(context, () => Api.post('/lead-assignments/${row['id']}/accept'), success: 'Accepted');
+                  final ok = await runAction(context, () => LeadAssignmentsApi.accept(row['id']), success: 'Accepted');
                   if (ok) onChanged();
                 }),
                 ('Decline', Icons.close_rounded, () async {
-                  final ok = await runAction(context, () => Api.post('/lead-assignments/${row['id']}/decline'), success: 'Declined');
+                  final ok = await runAction(context, () => LeadAssignmentsApi.decline(row['id']), success: 'Declined');
                   if (ok) onChanged();
                 }),
               ],
               if (row['can_act'] == true) ...[
                 ('Complete', Icons.check_circle_outline_rounded, () async {
-                  final ok = await runAction(context, () => Api.post('/lead-assignments/${row['id']}/complete'), success: 'Completed');
+                  final ok = await runAction(context, () => LeadAssignmentsApi.complete(row['id']), success: 'Completed');
                   if (ok) onChanged();
                 }),
                 ('Transfer', Icons.swap_horiz_rounded, () => _transfer(context)),
@@ -150,7 +152,7 @@ class _AssignmentCard extends StatelessWidget {
   Future<void> _transfer(BuildContext context) async {
     List<Rec> staff;
     try {
-      staff = await Api.list('/staff/availability');
+      staff = await StaffApi.availability();
     } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
       return;
@@ -166,7 +168,7 @@ class _AssignmentCard extends StatelessWidget {
             onSaved: (s) => data['to_staff_id'] = s?['id']),
         FText(label: 'Reason', onSaved: (v) => v.isEmpty ? null : data['reason'] = v),
       ],
-      onSubmit: () => Api.post('/lead-assignments/${row['id']}/transfer', data: data),
+      onSubmit: () => LeadAssignmentsApi.transfer(row['id'], data: data),
     );
     if (ok) onChanged();
   }

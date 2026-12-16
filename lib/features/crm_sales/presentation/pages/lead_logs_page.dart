@@ -5,6 +5,7 @@ import "package:go_router/go_router.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
 import "package:unichat_mobile_app/features/leads/lead_stage.dart";
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
 
 // ══════════════════════════ Lead Logs ══════════════════════════
 
@@ -37,7 +38,7 @@ class _LeadLogsPageState extends State<LeadLogsPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final rows = await Api.list('/leads/logs', query: {
+      final rows = await LeadsApi.logs(query: {
         'per_page': 50,
         if (_event != null) 'event': _event,
       });

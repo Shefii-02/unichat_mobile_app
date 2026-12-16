@@ -5,6 +5,7 @@ import "package:go_router/go_router.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
 import "package:unichat_mobile_app/features/leads/lead_stage.dart";
+import 'package:unichat_mobile_app/core/api/lead_assignments_api.dart';
 
 // ══════════════════════════ Assignment Rules ══════════════════════════
 
@@ -62,8 +63,8 @@ class _AssignmentRulesPageState extends State<AssignmentRulesPage> {
     setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        Api.one('/lead-assignment-rules'),
-        Api.one('/working-hours'),
+        LeadAssignmentsApi.rules(),
+        LeadAssignmentsApi.workingHours(),
       ]);
       final rule = results[0];
       final wh = results[1];
@@ -100,7 +101,7 @@ class _AssignmentRulesPageState extends State<AssignmentRulesPage> {
 
   Future<void> _saveRule() async {
     setState(() => _saving = true);
-    final ok = await runAction(context, () => Api.post('/lead-assignment-rules', data: {
+    final ok = await runAction(context, () => LeadAssignmentsApi.saveRules(data: {
       'auto_assign_enabled': _autoAssign,
       'strategy': _strategy,
       'weight_availability': num.tryParse(_wAvail.text) ?? 0,
@@ -125,7 +126,7 @@ class _AssignmentRulesPageState extends State<AssignmentRulesPage> {
   }
 
   Future<void> _saveHours() async {
-    final ok = await runAction(context, () => Api.raw.put('/working-hours', data: {
+    final ok = await runAction(context, () => LeadAssignmentsApi.saveWorkingHours(data: {
       'hours': _hours.map((h) => {
             'weekday': h['weekday'],
             'is_open': h['is_open'],
@@ -145,7 +146,7 @@ class _AssignmentRulesPageState extends State<AssignmentRulesPage> {
         FText(label: 'Date (YYYY-MM-DD)', required: true, onSaved: (v) => data['date'] = v),
         FText(label: 'Name', required: true, onSaved: (v) => data['name'] = v),
       ],
-      onSubmit: () => Api.post('/working-hours/holidays', data: data),
+      onSubmit: () => LeadAssignmentsApi.addHoliday(data: data),
     );
     if (ok) _load();
   }

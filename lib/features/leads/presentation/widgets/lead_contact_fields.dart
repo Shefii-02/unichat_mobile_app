@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:unichat_mobile_app/core/constants/app_colors.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
+import 'package:unichat_mobile_app/core/api/contacts_api.dart';
 
 /// What the "New lead" form knows about the customer: what was typed, and the existing contact the number matched (if any).
 class LeadContactState {
@@ -20,11 +21,11 @@ class LeadContactState {
     final hit = existing;
     if (hit != null) {
       if (nm != '${hit['name'] ?? ''}' || em != '${hit['email'] ?? ''}') {
-        await Api.put('/contacts/${hit['id']}', data: {if (nm.isNotEmpty) 'name': nm, if (em.isNotEmpty) 'email': em});
+        await ContactsApi.update(hit['id'], data: {if (nm.isNotEmpty) 'name': nm, if (em.isNotEmpty) 'email': em});
       }
       return (hit['id'] as num).toInt();
     }
-    final r = await Api.post('/contacts', data: {'phone': phone.text.trim(), if (nm.isNotEmpty) 'name': nm, if (em.isNotEmpty) 'email': em});
+    final r = await ContactsApi.create(data: {'phone': phone.text.trim(), if (nm.isNotEmpty) 'name': nm, if (em.isNotEmpty) 'email': em});
     final c = r['contact'] is Map ? r['contact'] as Map : r;
     return (c['id'] as num).toInt();
   }
@@ -80,7 +81,7 @@ class _LeadContactFieldsState extends State<LeadContactFields> {
     final mine = ++_seq;
     _debounce = Timer(const Duration(milliseconds: 350), () async {
       try {
-        final rows = await Api.list('/contacts', query: {'search': digits, 'per_page': 8});
+        final rows = await ContactsApi.list(query: {'search': digits, 'per_page': 8});
         if (!mounted || mine != _seq) return;
         String digitsOf(Map c) => '${c['phone'] ?? ''}'.replaceAll(RegExp(r'\D'), '');
         final all = rows.cast<Map<String, dynamic>>();

@@ -5,6 +5,7 @@ import "package:go_router/go_router.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
 import "package:unichat_mobile_app/features/leads/lead_stage.dart";
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
 
 // ══════════════════════════ Lead Report ══════════════════════════
 
@@ -34,7 +35,7 @@ class _LeadReportPageState extends ConsumerState<LeadReportPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await Api.one('/leads/report', query: {
+      final res = await LeadsApi.report(query: {
         'group_by': _groupBy,
         'date_field': _dateField,
         if (_stageFilter != null) 'filters[stage]': _stageFilter,
@@ -133,7 +134,7 @@ class _LeadReportPageState extends ConsumerState<LeadReportPage> {
         FText(label: 'Name', required: true, onSaved: (v) => data['name'] = v),
         FBoolField(label: 'Share with team', onSaved: (v) => data['is_shared'] = v),
       ],
-      onSubmit: () => Api.post('/leads/saved-reports', data: data),
+      onSubmit: () => LeadsApi.saveReport(data: data),
     );
     if (ok) ref.invalidate(leadSavedReportsProvider);
   }
@@ -178,7 +179,7 @@ class _LeadReportPageState extends ConsumerState<LeadReportPage> {
                           },
                           trailing: RowMenu(items: [
                             ('Delete', Icons.delete_outline_rounded, () async {
-                              final done = await runAction(context, () => Api.delete('/leads/saved-reports/${rep['id']}'), success: 'Deleted');
+                              final done = await runAction(context, () => LeadsApi.deleteSavedReport(rep['id']), success: 'Deleted');
                               if (done) ref.invalidate(leadSavedReportsProvider);
                             }),
                           ]),

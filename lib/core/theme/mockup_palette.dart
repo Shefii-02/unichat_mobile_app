@@ -66,6 +66,8 @@ const tintAmber = (M.amberBg, M.amberTitle, M.amberMuted);
 const tintGreen = (M.attBg, M.attTitle, M.attMuted);
 const tintLavender = (M.lavenderBg, M.lavenderTitle, M.lavenderMuted);
 const tintRed = (M.redBg, M.redTitle, M.redMuted);
+/// Sand — the Sales Team spec's tint for lost / not-in figures (#FBF1DE).
+const tintSand = (Color(0xFFFBF1DE), Color(0xFF7A4B0B), Color(0xFF8A6A33));
 
 /// "9:14 AM" style 12-hour clock, matching the mockup's time formatting.
 String time12(Object? v) {

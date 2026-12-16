@@ -5,6 +5,8 @@ import "package:go_router/go_router.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
 import "package:unichat_mobile_app/features/leads/lead_stage.dart";
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
+import 'package:unichat_mobile_app/core/api/staff_api.dart';
 
 // ══════════════════════════ Leads by Staff ══════════════════════════
 
@@ -69,7 +71,7 @@ class _StaffLeadsPageState extends ConsumerState<StaffLeadsPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final rows = await Api.list('/leads', query: {'assigned_to': widget.staffId, 'per_page': 200});
+      final rows = await LeadsApi.rows(query: {'assigned_to': widget.staffId, 'per_page': 200});
       setState(() {
         _leads = rows;
         _loading = false;
@@ -172,7 +174,7 @@ class _StaffLeadsPageState extends ConsumerState<StaffLeadsPage> {
   Future<void> _reassignSelected() async {
     List<Rec> staff;
     try {
-      staff = await Api.list('/staff');
+      staff = await StaffApi.list();
     } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
       return;
@@ -188,7 +190,7 @@ class _StaffLeadsPageState extends ConsumerState<StaffLeadsPage> {
         FSelect<Rec>(label: 'New staff', options: staff, labelOf: (s) => str(s['name']),
             onSaved: (s) => toStaff = s?['id'] as int?),
       ],
-      onSubmit: () => Api.post('/leads/bulk-assign', data: {'lead_ids': ids, 'staff_id': toStaff}),
+      onSubmit: () => LeadsApi.bulkAssign(data: {'lead_ids': ids, 'staff_id': toStaff}),
     );
     if (ok) _load();
   }
@@ -197,7 +199,7 @@ class _StaffLeadsPageState extends ConsumerState<StaffLeadsPage> {
     final ids = _selected.toList();
     final ok = await confirm(context, title: 'Delete ${ids.length} lead(s)?', destructive: true, confirmLabel: 'Delete');
     if (!ok) return;
-    final done = await runAction(context, () => Api.post('/leads/bulk-delete', data: {'lead_ids': ids}), success: 'Deleted');
+    final done = await runAction(context, () => LeadsApi.bulkDelete(data: {'lead_ids': ids}), success: 'Deleted');
     if (done) _load();
   }
 }

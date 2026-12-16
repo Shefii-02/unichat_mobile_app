@@ -1,7 +1,7 @@
 class ApiConstants {
   ApiConstants._();
 
-  static const laravelBase = 'https://api.teamzo.io/api/v1';
+  static const laravelBase = 'https://api.teamzo.io/api/v1/app';   // the app's own copy of the API (backend routes/app.php + routes/app_mirror.php)
   static const nodeBase    = 'https://unichatwa.univexa.in';
   static const socketUrl   = 'wss://unichatwa.univexa.in';
 

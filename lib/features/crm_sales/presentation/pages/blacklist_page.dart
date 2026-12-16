@@ -3,6 +3,7 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
+import 'package:unichat_mobile_app/core/api/contacts_api.dart';
 
 // ══════════════════════════ Blacklist ══════════════════════════
 
@@ -32,7 +33,7 @@ class BlacklistPage extends ConsumerWidget {
             onPressed: () async {
               final ok = await confirm(context, title: 'Unblock ${b['phone']}?', confirmLabel: 'Unblock');
               if (!ok) return;
-              final done = await runAction(context, () => Api.delete('/blacklist/${b['id']}'), success: 'Removed');
+              final done = await runAction(context, () => ContactsApi.unblock(b['id']), success: 'Removed');
               if (done) ref.invalidate(blacklistProvider);
             },
           ),
@@ -51,7 +52,7 @@ class BlacklistPage extends ConsumerWidget {
         FText(label: 'Phone number', required: true, keyboardType: TextInputType.phone, onSaved: (v) => data['phone'] = v),
         FText(label: 'Reason', onSaved: (v) => v.isEmpty ? null : data['reason'] = v),
       ],
-      onSubmit: () => Api.post('/blacklist', data: data),
+      onSubmit: () => ContactsApi.block(data: data),
     );
     if (ok) ref.invalidate(blacklistProvider);
   }

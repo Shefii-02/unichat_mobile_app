@@ -3,6 +3,7 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
+import 'package:unichat_mobile_app/core/api/crm_api.dart';
 
 // ══════════════════════════ Segments ══════════════════════════
 
@@ -30,7 +31,7 @@ class SegmentsPage extends ConsumerWidget {
             ('Delete', Icons.delete_outline_rounded, () async {
               final ok = await confirm(context, title: 'Delete "${s['name']}"?', destructive: true, confirmLabel: 'Delete');
               if (!ok) return;
-              final done = await runAction(context, () => Api.delete('/crm/segments/${s['id']}'), success: 'Deleted');
+              final done = await runAction(context, () => CrmApi.deleteSegment(s['id']), success: 'Deleted');
               if (done) ref.invalidate(crmSegmentsProvider);
             }),
           ]),
@@ -59,7 +60,7 @@ class SegmentsPage extends ConsumerWidget {
       ],
       onSubmit: () {
         data['filters'] = filters;
-        return Api.post('/crm/segments', data: data);
+        return CrmApi.addSegment(data: data);
       },
     );
     if (ok) ref.invalidate(crmSegmentsProvider);

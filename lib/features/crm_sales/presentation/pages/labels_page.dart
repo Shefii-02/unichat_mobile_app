@@ -3,6 +3,7 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
+import 'package:unichat_mobile_app/core/api/contacts_api.dart';
 
 // ══════════════════════════ Labels ══════════════════════════
 
@@ -34,7 +35,7 @@ class LabelsPage extends ConsumerWidget {
               ('Delete', Icons.delete_outline_rounded, () async {
                 final ok = await confirm(context, title: 'Delete "${l['name']}"?', destructive: true, confirmLabel: 'Delete');
                 if (!ok) return;
-                final done = await runAction(context, () => Api.delete('/labels/${l['id']}'), success: 'Deleted');
+                final done = await runAction(context, () => ContactsApi.deleteLabel(l['id']), success: 'Deleted');
                 if (done) ref.invalidate(crmLabelsProvider);
               }),
             ]),
@@ -60,8 +61,8 @@ class LabelsPage extends ConsumerWidget {
             onSaved: (v) => data['color'] = v),
       ],
       onSubmit: () => existing == null
-          ? Api.post('/labels', data: data)
-          : Api.put('/labels/${existing['id']}', data: data),
+          ? ContactsApi.addLabel(data: data)
+          : ContactsApi.updateLabel(existing['id'], data: data),
     );
     if (ok) ref.invalidate(crmLabelsProvider);
   }

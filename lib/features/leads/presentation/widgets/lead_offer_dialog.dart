@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:unichat_mobile_app/core/network/api.dart';
+import 'package:unichat_mobile_app/core/api/lead_assignments_api.dart';
 
 /// The app-side twin of the web popups: "🤖 AI Agent Offer" (take over an AI-handled chat) and "🎯 New lead offered" (accept / decline).
 /// [d] is the push payload: action = ai_handoff_offer | lead_offer, assignment_id, contact_name, contact_phone, …
@@ -63,7 +63,7 @@ class _OfferCardState extends State<_OfferCard> {
     if (id == null) return;
     setState(() => _busy = true);
     try {
-      await Api.post('/lead-assignments/$id/${accept ? 'accept' : 'decline'}');
+      await (accept ? LeadAssignmentsApi.accept(id) : LeadAssignmentsApi.decline(id));
       if (!mounted) return;
       final router = GoRouter.of(context);
       final widgetChat = int.tryParse('${widget.d['widget_conversation_id']}');

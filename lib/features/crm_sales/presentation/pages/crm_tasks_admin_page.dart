@@ -3,6 +3,9 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
+import 'package:unichat_mobile_app/core/api/crm_api.dart';
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
+import 'package:unichat_mobile_app/core/api/staff_api.dart';
 
 // ══════════════ Tasks (to-do list + scheduled) and Follow-ups — one page, two menu entries ══════════════
 // Mirrors the web CRM pages: /crm/tasks (To-do list · Scheduled tabs) and /crm/followups.
@@ -107,7 +110,7 @@ class _CrmTasksAdminPageState extends ConsumerState<CrmTasksAdminPage> with Sing
     final type = str(t['type'], 'todo');
 
     Future<void> toggle() async {
-      final ok = await runAction(context, () => Api.post('/crm/tasks/${t['id']}/toggle'));
+      final ok = await runAction(context, () => CrmApi.toggleTask(t['id']));
       if (ok) _refresh();
     }
 
@@ -129,7 +132,7 @@ class _CrmTasksAdminPageState extends ConsumerState<CrmTasksAdminPage> with Sing
         ('Delete', Icons.delete_outline_rounded, () async {
           final sure = await confirm(context, title: 'Delete this?', destructive: true, confirmLabel: 'Delete');
           if (!sure) return;
-          final ok = await runAction(context, () => Api.delete('/crm/tasks/${t['id']}'), success: 'Deleted');
+          final ok = await runAction(context, () => CrmApi.deleteTask(t['id']), success: 'Deleted');
           if (ok) _refresh();
         }),
       ]),
@@ -148,13 +151,13 @@ class _CrmTasksAdminPageState extends ConsumerState<CrmTasksAdminPage> with Sing
     List<Rec> leads = const [];
     // Assign-to needs the staff list (staff.view) — without that permission the task simply goes to the person themselves, so a failure here must not block the form.
     try {
-      staff = await Api.list('/staff');
+      staff = await StaffApi.list();
     } catch (_) {
       staff = const [];
     }
     if (widget.followups) {
       try {
-        leads = await Api.list('/leads', query: {'per_page': 100});
+        leads = await LeadsApi.rows(query: {'per_page': 100});
       } catch (_) {
         leads = const [];
       }
@@ -203,7 +206,7 @@ class _CrmTasksAdminPageState extends ConsumerState<CrmTasksAdminPage> with Sing
       ],
       onSubmit: () {
         if (widget.followups && !editing && sync) data['sync_todo'] = true;
-        return editing ? Api.patch('/crm/tasks/${existing['id']}', data: data) : Api.post('/crm/tasks', data: data);
+        return editing ? CrmApi.updateTask(existing['id'], data: data) : CrmApi.addTask(data: data);
       },
     );
     if (ok) {

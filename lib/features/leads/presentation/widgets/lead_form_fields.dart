@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:unichat_mobile_app/core/constants/app_colors.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
 
 /// What the "New lead" form picks besides the customer: which number / account / campaign the lead came from, and its categories.
 class LeadFormState {
@@ -38,7 +39,7 @@ class _LeadOriginFieldState extends State<LeadOriginField> {
   @override
   void initState() {
     super.initState();
-    Api.list('/leads/origins').then((r) {
+    LeadsApi.origins().then((r) {
       if (mounted) setState(() { _options = r; _loading = false; });
     }).catchError((_) {
       if (mounted) setState(() => _loading = false);
@@ -105,7 +106,7 @@ class _LeadItemFieldState extends State<LeadItemField> {
   @override
   void initState() {
     super.initState();
-    Api.list('/listings').then((r) {
+    LeadsApi.listings().then((r) {
       if (mounted) setState(() { _items = r; _loading = false; });
     }).catchError((_) {
       if (mounted) setState(() => _loading = false);
@@ -199,7 +200,7 @@ class _LeadCategoriesFieldState extends State<LeadCategoriesField> {
   @override
   void initState() {
     super.initState();
-    Api.one('/lead-categories', query: {'names_only': true}).then((r) {
+    LeadCategoriesApi.list(query: {'names_only': true}).then((r) {
       if (mounted) setState(() => _all = [for (final n in (r['categories'] as List? ?? const [])) '$n']);
     }).catchError((_) {});
   }
@@ -215,7 +216,7 @@ class _LeadCategoriesFieldState extends State<LeadCategoriesField> {
   Future<void> _addNew(String name) async {
     setState(() { _adding = true; _error = null; });
     try {
-      await Api.post('/lead-categories', data: {'name': name});
+      await LeadCategoriesApi.create(data: {'name': name});
       if (!mounted) return;
       setState(() { _all = [..._all, name]; _picked.add(name); _search.clear(); _q = ''; });
     } catch (e) {

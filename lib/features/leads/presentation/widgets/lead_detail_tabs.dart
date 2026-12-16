@@ -7,6 +7,8 @@ import 'package:unichat_mobile_app/features/leads/lead_stage.dart';
 import 'package:unichat_mobile_app/core/utils/message_label.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:unichat_mobile_app/features/wa_cloud/presentation/pages/wa_cloud_inbox_page.dart';
+import 'package:unichat_mobile_app/core/api/contacts_api.dart';
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
 
 /// The round, border-only pills the web uses for inner tabs: the open one is outlined and bold, never filled.
 class OutlinePills extends StatelessWidget {
@@ -149,7 +151,7 @@ class LeadContactCard extends StatelessWidget {
 /// The contact's WA Cloud chat (one per number) — opens the thread, which has the 24-hour free-text / template rules built in.
 Future<void> openLeadInbox(BuildContext context, Map<String, dynamic> contact) async {
   try {
-    final r = await Api.raw.get('/conversations/contact/${contact['id'] ?? 0}', queryParameters: {'phone': '${contact['phone'] ?? ''}'});
+    final r = await ContactsApi.conversations(contact['id'] ?? 0, queryParameters: {'phone': '${contact['phone'] ?? ''}'});
     final convs = ((r.data as Map)['conversations'] as List? ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
     if (!context.mounted) return;
     if (convs.isEmpty) {
@@ -215,7 +217,7 @@ class _WaChatSheetState extends State<_WaChatSheet> {
 
   Future<void> _load() async {
     try {
-      final r = await Api.raw.get('/leads/${widget.leadId}/wa-chat', queryParameters: {'limit': 100});
+      final r = await LeadsApi.waChat(widget.leadId, queryParameters: {'limit': 100});
       if (mounted) setState(() { _d = (r.data as Map).cast<String, dynamic>(); _error = null; });
     } catch (e) {
       if (mounted) setState(() => _error = apiErrorMessage(e));
@@ -227,7 +229,7 @@ class _WaChatSheetState extends State<_WaChatSheet> {
     final d = _d;
     if (t.isEmpty || d == null || _sending) return;
     setState(() => _sending = true);
-    final ok = await runAction(context, () => Api.post('/leads/${widget.leadId}/wa-chat/send', data: {'text': t, 'chat_id': d['chat_id'], 'session_id': (d['session'] as Map?)?['id']}));
+    final ok = await runAction(context, () => LeadsApi.sendWaChat(widget.leadId, data: {'text': t, 'chat_id': d['chat_id'], 'session_id': (d['session'] as Map?)?['id']}));
     if (!mounted) return;
     setState(() => _sending = false);
     if (ok) { _text.clear(); _load(); }
@@ -400,7 +402,7 @@ class LeadReferredTab extends StatelessWidget {
   final VoidCallback onChanged;
 
   Future<void> _remove(BuildContext context) async {
-    final ok = await runAction(context, () => Api.put('/leads/$leadId/referrer', data: {'contact_id': null}), success: 'Referrer removed.');
+    final ok = await runAction(context, () => LeadsApi.setReferrer(leadId, data: {'contact_id': null}), success: 'Referrer removed.');
     if (ok) onChanged();
   }
 
@@ -474,7 +476,7 @@ class _ReferrerSheetState extends State<_ReferrerSheet> {
     if (t.length < 2) { setState(() { _found = []; _searching = false; }); return; }
     setState(() => _searching = true);
     try {
-      final rows = await Api.list('/contacts', query: {'search': t, 'per_page': 8});
+      final rows = await ContactsApi.list(query: {'search': t, 'per_page': 8});
       if (mounted && mine == _seq) setState(() { _found = rows; _searching = false; });
     } catch (_) {
       if (mounted && mine == _seq) setState(() => _searching = false);
@@ -484,7 +486,7 @@ class _ReferrerSheetState extends State<_ReferrerSheet> {
   Future<void> _save(Map<String, dynamic> body) async {
     setState(() { _saving = true; _error = null; });
     try {
-      await Api.put('/leads/${widget.leadId}/referrer', data: body);
+      await LeadsApi.setReferrer(widget.leadId, data: body);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) setState(() { _saving = false; _error = apiErrorMessage(e); });
@@ -592,10 +594,10 @@ class _LeadCategoryTabState extends State<LeadCategoryTab> {
   @override
   void initState() {
     super.initState();
-    Api.one('/lead-categories', query: {'names_only': true}).then((r) {
+    LeadCategoriesApi.list(query: {'names_only': true}).then((r) {
       if (mounted) setState(() => _all = [for (final n in (r['categories'] as List? ?? const [])) '$n']);
     }).catchError((_) {});
-    Api.list('/labels').then((r) { if (mounted) setState(() => _allLabels = r); }).catchError((_) {});
+    ContactsApi.labels().then((r) { if (mounted) setState(() => _allLabels = r); }).catchError((_) {});
   }
 
   int? get _contactId => ((widget.lead['contact'] as Map?)?['id'] as num?)?.toInt();
@@ -606,7 +608,7 @@ class _LeadCategoryTabState extends State<LeadCategoryTab> {
     final prev = _selLabels;
     setState(() { _selLabels = next; _busy = true; });
     try {
-      await Api.post('/contacts/$cid/labels', data: {'label_ids': next});
+      await ContactsApi.setLabels(cid, data: {'label_ids': next});
       widget.onChanged();
     } catch (e) {
       if (mounted) {
@@ -623,10 +625,10 @@ class _LeadCategoryTabState extends State<LeadCategoryTab> {
     final made = await showDialog<Map<String, String>>(context: context, builder: (_) => const _NewLabelDialog());
     if (made == null || !mounted) return;
     try {
-      final r = await Api.post('/labels', data: made);
+      final r = await ContactsApi.addLabel(data: made);
       var created = (r['label'] ?? r['data'] ?? r);
       int? newId = created is Map ? (created['id'] as num?)?.toInt() : null;
-      final fresh = await Api.list('/labels');
+      final fresh = await ContactsApi.labels();
       newId ??= (fresh.firstWhere((l) => l['name'] == made['name'], orElse: () => <String, dynamic>{})['id'] as num?)?.toInt();
       if (!mounted) return;
       setState(() => _allLabels = fresh);
@@ -640,7 +642,7 @@ class _LeadCategoryTabState extends State<LeadCategoryTab> {
     final next = _mine.contains(n) ? _mine.where((x) => x != n).toList() : [..._mine, n];
     setState(() { _mine = next; _busy = true; });
     try {
-      await Api.put('/leads/${widget.leadId}/categories', data: {'categories': next});
+      await LeadsApi.setCategories(widget.leadId, data: {'categories': next});
       widget.onChanged();
     } catch (e) {
       if (mounted) {
@@ -780,7 +782,7 @@ class _LeadCampaignsTabState extends State<LeadCampaignsTab> {
   @override
   void initState() {
     super.initState();
-    Api.raw.get('/leads/${widget.leadId}/campaigns').then((r) {
+    LeadsApi.campaigns(widget.leadId).then((r) {
       if (mounted) setState(() => _d = (r.data as Map).cast<String, dynamic>());
     }).catchError((e) {
       if (mounted) setState(() => _error = apiErrorMessage(e));

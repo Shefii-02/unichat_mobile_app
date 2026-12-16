@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 import 'package:flutter/material.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
+import 'package:unichat_mobile_app/core/api/installments_api.dart';
 
 /// Bumped whenever a plan / payment changes anywhere, so every open Installments tab reloads.
 final ValueNotifier<int> installmentsChanged = ValueNotifier<int>(0);
@@ -84,7 +85,7 @@ class _PlanSetupState extends State<_PlanSetup> {
     setState(() => _busy = true);
     final ok = await runAction(
       context,
-      () => Api.post('/leads/${widget.leadId}/installments/plan', data: {
+      () => InstallmentsApi.createPlan(widget.leadId, data: {
         'total_amount': _n(_total.text),
         'installments': [for (var i = 0; i < _amts.length; i++) {'due_date': _iso(_dates[i]), 'amount': _n(_amts[i].text)}],
       }),
@@ -191,7 +192,7 @@ class _LeadInstallmentsTabState extends State<LeadInstallmentsTab> {
 
   Future<void> _load() async {
     try {
-      final r = await Api.one('/leads/${widget.leadId}/installments');
+      final r = await InstallmentsApi.forLead(widget.leadId);
       if (mounted) setState(() { _d = r; _error = null; });
     } catch (e) {
       if (mounted) setState(() => _error = apiErrorMessage(e));
@@ -257,7 +258,7 @@ class _LeadInstallmentsTabState extends State<LeadInstallmentsTab> {
     );
     if (go != true) return;
     await _act(
-      () => Api.post('/installments/${i['id']}/pay', data: {
+      () => InstallmentsApi.pay(i['id'], data: {
         'amount': _n(amount.text), 'late_fee_amount': _n(fee.text), 'paid_on': _iso(paidOn),
         if (method.text.trim().isNotEmpty) 'method': method.text.trim(), if (ref.text.trim().isNotEmpty) 'reference': ref.text.trim(),
       }),
@@ -293,7 +294,7 @@ class _LeadInstallmentsTabState extends State<LeadInstallmentsTab> {
       ),
     );
     if (go != true) return;
-    await _act(() => Api.post('/installments/${i['id']}/followup', data: {if (note.text.trim().isNotEmpty) 'note': note.text.trim(), if (promised != null) 'promised_on': _iso(promised!)}), 'Follow-up saved');
+    await _act(() => InstallmentsApi.followUp(i['id'], data: {if (note.text.trim().isNotEmpty) 'note': note.text.trim(), if (promised != null) 'promised_on': _iso(promised!)}), 'Follow-up saved');
   }
 
   Future<void> _edit(Rec i) async {
@@ -323,7 +324,7 @@ class _LeadInstallmentsTabState extends State<LeadInstallmentsTab> {
       ),
     );
     if (go != true) return;
-    await _act(() => Api.patch('/installments/${i['id']}', data: {'due_date': _iso(due), 'amount': _n(amount.text)}), 'Saved');
+    await _act(() => InstallmentsApi.update(i['id'], data: {'due_date': _iso(due), 'amount': _n(amount.text)}), 'Saved');
   }
 
   Color _statusColor(Rec i) {
@@ -415,7 +416,7 @@ class _LeadInstallmentsTabState extends State<LeadInstallmentsTab> {
                           TextButton(
                             onPressed: () async {
                               final r = await _ask('Reason for waiving #${i['seq']}?');
-                              if (r != null) await _act(() => Api.post('/installments/${i['id']}/waive', data: {'reason': r}), 'Waived');
+                              if (r != null) await _act(() => InstallmentsApi.waive(i['id'], data: {'reason': r}), 'Waived');
                             },
                             child: Text('Waive', style: TextStyle(color: Colors.red.shade600)),
                           ),
@@ -436,7 +437,7 @@ class _LeadInstallmentsTabState extends State<LeadInstallmentsTab> {
                       ? TextButton(
                           onPressed: () async {
                             final r = await _ask('Reason for reversing this payment?\nIts target credit and pending incentive are taken back.');
-                            if (r != null) await _act(() => Api.post('/installments/payments/${p['id']}/reverse', data: {'reason': r}), 'Payment reversed');
+                            if (r != null) await _act(() => InstallmentsApi.reversePayment(p['id'], data: {'reason': r}), 'Payment reversed');
                           },
                           child: Text('Reverse', style: TextStyle(color: Colors.red.shade600)),
                         )

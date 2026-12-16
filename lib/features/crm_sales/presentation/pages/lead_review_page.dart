@@ -2,6 +2,8 @@
 import "package:flutter/material.dart";
 import "package:unichat_mobile_app/core/permissions/permission_guard.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
+import 'package:unichat_mobile_app/core/api/staff_api.dart';
 
 // ══════════════════ Lead review (contacts waiting for a check) ══════════════════
 
@@ -49,7 +51,7 @@ class _LeadReviewPageState extends State<LeadReviewPage> {
   Future<void> _loadStaff() async {
     if (!PermissionGuard.can('staff.view')) return;
     try {
-      final s = await Api.list('/staff', query: {'per_page': 200});
+      final s = await StaffApi.list(query: {'per_page': 200});
       if (mounted) setState(() => _staff = s.where((x) => x['is_active'] != false).toList());
     } catch (_) {}
   }
@@ -57,7 +59,7 @@ class _LeadReviewPageState extends State<LeadReviewPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await Api.raw.get('/leads/held', queryParameters: {
+      final res = await LeadsApi.held(queryParameters: {
         'status': 'held',
         'per_page': 50,
         if (_reason != 'all') 'reason': _reason,
@@ -80,7 +82,7 @@ class _LeadReviewPageState extends State<LeadReviewPage> {
     final id = (r['id'] as num).toInt();
     setState(() => _busy.add(id));
     try {
-      final res = await Api.post('/leads/held/$kind', data: {'ids': [id], if (assignTo != null) 'assign_to': assignTo});
+      final res = await LeadsApi.heldAction(kind, data: {'ids': [id], if (assignTo != null) 'assign_to': assignTo});
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${res['message'] ?? 'Done'}')));
       await _load();
     } catch (e) {

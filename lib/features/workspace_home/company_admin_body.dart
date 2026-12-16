@@ -13,6 +13,7 @@ import 'package:unichat_mobile_app/features/home/section_panels.dart';
 import 'package:unichat_mobile_app/features/home/stats_charts.dart';
 import 'package:unichat_mobile_app/features/home/team_reports.dart';
 import 'package:unichat_mobile_app/features/home/wa_cloud_home.dart';
+import 'package:unichat_mobile_app/core/api/crm_api.dart';
 
 /// Company Admin dashboard (the default Home): clock-in, Statistics dropdown (WA Cloud / CRM / Leads / Accounts / Attendance / Sales team / Team), and the user's own day.
 /// Every block follows the user's access sections + permissions; a team head sees the same blocks their access allows.
@@ -923,7 +924,7 @@ class _TodayTasks extends ConsumerWidget {
                       onTap: () async {
                         final ok = await runAction(
                           context,
-                          () => Api.post('/crm/tasks/${t['id']}/toggle'),
+                          () => CrmApi.toggleTask(t['id']),
                           success: isDone ? null : 'Task completed',
                         );
                         if (ok) {

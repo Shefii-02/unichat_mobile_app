@@ -6,6 +6,7 @@ import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
 import "package:unichat_mobile_app/features/leads/lead_stage.dart";
 import "package:unichat_mobile_app/features/crm_sales/presentation/pages/labels_page.dart";
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
 
 // ══════════════════════════ Lead Categories ══════════════════════════
 
@@ -40,7 +41,7 @@ class LeadCategoriesPage extends ConsumerWidget {
               ('Delete', Icons.delete_outline_rounded, () async {
                 final ok = await confirm(context, title: 'Delete "${c['name']}"?', destructive: true, confirmLabel: 'Delete');
                 if (!ok) return;
-                final done = await runAction(context, () => Api.delete('/lead-categories/${c['id']}'), success: 'Deleted');
+                final done = await runAction(context, () => LeadCategoriesApi.remove(c['id']), success: 'Deleted');
                 if (done) ref.invalidate(leadCategoriesProvider);
               }),
             ]),
@@ -65,8 +66,8 @@ class LeadCategoriesPage extends ConsumerWidget {
           FBoolField(label: 'Active', initial: existing['is_active'] != false, onSaved: (v) => data['is_active'] = v),
       ],
       onSubmit: () => existing == null
-          ? Api.post('/lead-categories', data: data)
-          : Api.put('/lead-categories/${existing['id']}', data: data),
+          ? LeadCategoriesApi.create(data: data)
+          : LeadCategoriesApi.update(existing['id'], data: data),
     );
     if (ok) ref.invalidate(leadCategoriesProvider);
   }

@@ -3,6 +3,9 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
+import 'package:unichat_mobile_app/core/api/contacts_api.dart';
+import 'package:unichat_mobile_app/core/api/crm_api.dart';
+import 'package:unichat_mobile_app/core/api/staff_api.dart';
 
 // ══════════════════════════ Calendar ══════════════════════════
 
@@ -25,7 +28,7 @@ class _CalendarPageState extends State<CalendarPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await Api.one('/crm/calendar-events');
+      final res = await CrmApi.calendarEvents();
       final events = res['events'];
       setState(() {
         _events = events is List ? events.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList() : [];
@@ -71,13 +74,13 @@ class _CalendarPageState extends State<CalendarPage> {
     List<Rec> contacts;
     List<Rec> staff;
     try {
-      contacts = await Api.list('/contacts', query: {'per_page': 100});
+      contacts = await ContactsApi.list(query: {'per_page': 100});
     } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
       return;
     }
     try {
-      staff = await Api.list('/staff');   // needs staff.view — without it the event is simply the person's own
+      staff = await StaffApi.list();   // needs staff.view — without it the event is simply the person's own
     } catch (_) {
       staff = const [];
     }
@@ -100,7 +103,7 @@ class _CalendarPageState extends State<CalendarPage> {
         FSelect<Rec>(label: 'Assign to (optional)', options: staff, labelOf: (s) => str(s['name']),
             onSaved: (s) => data['assigned_to'] = s?['id']),
       ],
-      onSubmit: () => Api.post('/crm/calendar-events', data: data),
+      onSubmit: () => CrmApi.addCalendarEvent(data: data),
     );
     if (ok) _load();
   }
@@ -123,17 +126,17 @@ class _EventCard extends StatelessWidget {
       trailing: status == 'scheduled'
           ? RowMenu(items: [
               ('Complete', Icons.check_circle_outline_rounded, () async {
-                final ok = await runAction(context, () => Api.post('/crm/calendar-events/${event['id']}/complete'), success: 'Marked completed');
+                final ok = await runAction(context, () => CrmApi.completeCalendarEvent(event['id']), success: 'Marked completed');
                 if (ok) onChanged();
               }),
               ('No-show', Icons.person_off_outlined, () async {
-                final ok = await runAction(context, () => Api.post('/crm/calendar-events/${event['id']}/no-show'), success: 'Marked no-show');
+                final ok = await runAction(context, () => CrmApi.noShowCalendarEvent(event['id']), success: 'Marked no-show');
                 if (ok) onChanged();
               }),
               ('Cancel', Icons.close_rounded, () async {
                 final sure = await confirm(context, title: 'Cancel this event?', destructive: true, confirmLabel: 'Cancel event');
                 if (!sure) return;
-                final ok = await runAction(context, () => Api.delete('/crm/calendar-events/${event['id']}'), success: 'Cancelled');
+                final ok = await runAction(context, () => CrmApi.cancelCalendarEvent(event['id']), success: 'Cancelled');
                 if (ok) onChanged();
               }),
             ])

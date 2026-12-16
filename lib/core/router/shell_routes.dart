@@ -12,7 +12,8 @@ extension ShellAwareNavigation on BuildContext {
   /// Switches tabs (via `go`) if [route] is a bottom-nav branch root, otherwise pushes it as
   /// a normal screen on top of the current one.
   void goToRoute(String route) {
-    if (shellBranchRoutes.contains(route)) {
+    // a route with a query (`/leads?stage=new`) is still that tab — match on the path, keep the query
+    if (shellBranchRoutes.contains(Uri.parse(route).path)) {
       go(route);
     } else {
       push(route);

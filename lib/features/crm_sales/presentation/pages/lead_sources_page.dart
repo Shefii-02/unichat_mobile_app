@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "package:go_router/go_router.dart";
 import "package:unichat_mobile_app/core/permissions/permission_guard.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
+import 'package:unichat_mobile_app/core/api/leads_api.dart';
 
 // ══════════════════════════ Lead sources ══════════════════════════
 
@@ -26,7 +27,7 @@ class _LeadSourcesPageState extends State<LeadSourcesPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await Api.raw.get('/leads/reports/sources');
+      final res = await LeadsApi.reportSources();
       final d = res.data as Map<String, dynamic>;
       setState(() {
         _rows = ((d['rows'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList();

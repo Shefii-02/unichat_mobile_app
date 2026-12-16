@@ -3,6 +3,8 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:unichat_mobile_app/features/modules/module_providers.dart";
 import "package:unichat_mobile_app/features/modules/_shared.dart";
+import 'package:unichat_mobile_app/core/api/contacts_api.dart';
+import 'package:unichat_mobile_app/core/api/crm_api.dart';
 
 // ══════════════════════════ Deal pipelines (Kanban-lite) ══════════════════════════
 
@@ -126,7 +128,7 @@ class DealsPage extends ConsumerWidget {
                   selected: selected,
                   onSelected: (_) async {
                     Navigator.pop(ctx);
-                    final ok = await runAction(context, () => Api.patch('/crm/deals/${deal['id']}/stage', data: {'stage': s}),
+                    final ok = await runAction(context, () => CrmApi.moveDeal(deal['id'], data: {'stage': s}),
                         success: 'Moved to ${_dealStageLabels[s]}');
                     if (ok) ref.invalidate(crmDealsProvider);
                   },
@@ -139,7 +141,7 @@ class DealsPage extends ConsumerWidget {
                 Navigator.pop(ctx);
                 final sure = await confirm(context, title: 'Delete this deal?', destructive: true, confirmLabel: 'Delete');
                 if (!sure) return;
-                final ok = await runAction(context, () => Api.delete('/crm/deals/${deal['id']}'), success: 'Deleted');
+                final ok = await runAction(context, () => CrmApi.deleteDeal(deal['id']), success: 'Deleted');
                 if (ok) ref.invalidate(crmDealsProvider);
               },
               icon: const Icon(Icons.delete_outline_rounded, color: AppPalette.danger),
@@ -154,7 +156,7 @@ class DealsPage extends ConsumerWidget {
   Future<void> _addDeal(BuildContext context, WidgetRef ref) async {
     List<Rec> contacts;
     try {
-      contacts = await Api.list('/contacts', query: {'per_page': 100});
+      contacts = await ContactsApi.list(query: {'per_page': 100});
     } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
       return;
@@ -171,7 +173,7 @@ class DealsPage extends ConsumerWidget {
           FSelect<Rec>(label: 'Contact (optional)', options: contacts,
               labelOf: (c) => '${c['name'] ?? c['phone']}', onSaved: (c) => data['contact_id'] = c?['id']),
       ],
-      onSubmit: () => Api.post('/crm/deals', data: data),
+      onSubmit: () => CrmApi.addDeal(data: data),
     );
     if (ok) ref.invalidate(crmDealsProvider);
   }

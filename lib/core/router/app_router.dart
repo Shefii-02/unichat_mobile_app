@@ -20,6 +20,7 @@ import 'package:unichat_mobile_app/features/auth/presentation/pages/login_page.d
 import 'package:unichat_mobile_app/features/auth/presentation/pages/device_login_page.dart';
 import 'package:unichat_mobile_app/features/onboarding/onboarding_page.dart';
 import 'package:unichat_mobile_app/features/home/home_page.dart';
+import 'package:unichat_mobile_app/features/sales_tools/sales_team_pages.dart';
 import 'package:unichat_mobile_app/features/quick_actions/quick_actions_page.dart';
 import 'package:unichat_mobile_app/features/hub/module_hub_page.dart';
 import 'package:unichat_mobile_app/features/chats/presentation/pages/chats_page.dart';
@@ -578,7 +579,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/leads', builder: (_, __) => const LeadsPage()),
+              GoRoute(path: '/leads', builder: (_, s) => LeadsPage(initialStage: s.uri.queryParameters['stage'], initialCard: s.uri.queryParameters['card'])),
             ],
           ),
           StatefulShellBranch(
@@ -644,6 +645,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Profile → Display: theme, full-screen, and the floating sticky-notes / to-do buttons
       GoRoute(path: '/display', builder: (_, __) => const DisplayPage()),
       GoRoute(path: '/team-day', builder: (_, __) => const TeamDayPage()),
+      GoRoute(path: '/sales-team/:kind', builder: (_, s) => SalesTeamListPage(kind: s.pathParameters['kind']!)),
       GoRoute(path: '/my-day', builder: (_, __) => const MyDayPage()),
       GoRoute(path: '/my-earnings', builder: (_, __) => const MyEarningsPage()),
       GoRoute(path: '/day-report', builder: (_, __) => const DayReportPage()),
