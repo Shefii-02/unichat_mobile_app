@@ -60,10 +60,54 @@ def feed_folder(title, key, tab, sample, extra_filters=None, note=""):
 
 def task_scope(tab, scope, label, sample, counts):
     return req(f"Scope: {label}", ME_PATH[tab], {"scope": scope, "offset": 0, "limit": 10},
-               {"overdue": "Open tasks due before today.", "today": "Open tasks due today.", "done": "Tasks completed today (newest first)."}[scope]
+               {"overdue": "Open tasks due before today.", "today": "Open tasks due today.", "upcoming": "Open tasks scheduled after today.", "done": "Tasks completed today (newest first)."}[scope]
                + " `counts` carries all three totals so the app can hide an empty group.", page(tab, [sample], False, counts), tests=NEXT)
 
-COUNTS = {"overdue": 3, "today": 5, "done": 2}
+COUNTS = {"overdue": 3, "today": 5, "upcoming": 4, "done": 2}
+
+
+# ── 0. MY LEADS PAGE ────────────────────────────────────────────────────
+def my(filter_, desc, kind="lead", item=None, total=12, extra=None):
+    q = {"filter": filter_, "offset": 0, "limit": 10, **(extra or {})}
+    return req(f"filter = {filter_}", "/sales/my_leads", q, desc + "\n\n" + MYPAGING,
+               {"filter": filter_.lower().replace(" ", "_").replace("-", "_"), "kind": kind, "items": [item or LEAD], "has_more": total > 10, "total": total}, tests=MYTEST)
+
+MYPAGING = ("**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all "
+            "(null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`).")
+MYTEST = ["const b = pm.response.json();",
+          "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+          "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+          "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"]
+mylist = folder("0 · My leads page (GET /app/sales/my_leads?filter=)", [
+    folder("Leads (my own, same filters as the Home cards)", [
+        my("all", "Every lead assigned to me, newest activity first. Also what you get with no `filter`.", total=42),
+        my("new", "Stage New (the New leads card).", total=9),
+        my("contacted", "Stage Contacted.", total=14),
+        my("follow_ups", "I have an OPEN follow-up due today (the Follow-ups card, `today_pending`).", total=5),
+        my("missed", "A follow-up that was missed and is still pending (the Missed card, `missed_pending`).", total=3),
+        my("called", "I logged a call or note on it today (the Called card).", total=6),
+        my("won", "Stage Enrolled / won. `closed` is the same.", total=7),
+        my("closed", "Alias of `won`.", total=7),
+        my("lost", "Stage Lost. `lost leads` / `lost_leads` are the same.", total=4),
+        my("Lost Leads", "Alias of `lost` (case and spaces do not matter).", total=4),
+        my("transferred", "Leads that reached me from someone else.", total=2),
+    ]),
+    folder("Installments (missed includes the due day)", [
+        my("installments_missed", "Pending / partial installments due **today or earlier** (the due day counts as missed). Rows add `amount`, `seq`, `inst`.", "installment", INST, 3),
+        my("installments_upcoming", "Pending / partial installments due **after today**.", "installment", {**INST, "overdue": False, "at": "2026-12-28"}, 4),
+    ]),
+    folder("Tasks (missed / pending / upcoming)", [
+        my("tasks_missed", "Open tasks due before today.", "task", {**TASK, "overdue": True, "at": "2026-12-15 10:00:00"}, 3),
+        my("tasks_pending", "Open tasks due today.", "task", TASK, 5),
+        my("tasks_upcoming", "Open tasks scheduled after today.", "task", {**TASK, "at": "2026-12-22 10:00:00"}, 4),
+        my("tasks", "Missed and today together.", "task", TASK, 8),
+    ]),
+    folder("Pagination + errors", [
+        req("Page 2", "/sales/my_leads", {"filter": "all", "offset": "{{nextOffset}}", "limit": 10}, "Run a page-1 request first.", {"filter": "all", "kind": "lead", "items": [], "has_more": False, "total": 12}, tests=MYTEST),
+        req("Limit too big (500 → 30)", "/sales/my_leads", {"filter": "all", "limit": 500}, "", {"filter": "all", "kind": "lead", "items": [LEAD], "has_more": False, "total": 12}),
+        req("Unknown filter → 422", "/sales/my_leads", {"filter": "banana"}, "", {"message": "Unknown filter."}, 422),
+    ]),
+], "The My leads page behind the Home cards. One endpoint, one `filter`; the rows are leads, installments or tasks depending on the filter (`kind`).")
 
 # ── 1. FOR ME ───────────────────────────────────────────────────────────
 me = folder("1 · For me (the signed-in salesperson)", [
@@ -87,6 +131,7 @@ me = folder("1 · For me (the signed-in salesperson)", [
     feed_folder("tasks_for_me", "tasks_for_me", "tasks", TASK, [
         task_scope("tasks", "overdue", "overdue", {**TASK, "overdue": True, "at": "2026-12-15 10:00:00"}, COUNTS),
         task_scope("tasks", "today", "today", TASK, COUNTS),
+        task_scope("tasks", "upcoming", "upcoming (scheduled after today)", {**TASK, "at": "2026-12-22 10:00:00"}, COUNTS),
         task_scope("tasks", "done", "done (completed today)", {**TASK, "done": True}, COUNTS),
         req("Scope omitted (open, due today or late)", "/sales/me/tasks", None, "Without `scope`: all open tasks due by end of today (overdue + today together).", page("tasks", [TASK], False, COUNTS)),
         req("Scope invalid (ignored)", "/sales/me/tasks", {"scope": "banana"}, "An unknown scope is ignored (treated as omitted), not an error.", page("tasks", [TASK], False, COUNTS)),
@@ -170,7 +215,7 @@ coll = {
                             "Example responses are shapes, not real data. Generated by `generate_sales_home.py`."},
     "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{token}}", "type": "string"}]},
     "variable": [{"key": "baseUrl", "value": "https://api.teamzo.io/api/v1"}, {"key": "token", "value": ""}, {"key": "nextOffset", "value": "10"}, {"key": "staffId", "value": "1"}],
-    "item": [me, team, ref, legacy],
+    "item": [mylist, me, team, ref, legacy],
 }
 json.dump(coll, open(OUT, "w"), indent=2, ensure_ascii=False)
 n = sum(1 for _ in json.dumps(coll).split('"request"')) - 1

@@ -17,6 +17,7 @@ class SalesMeRoutes {
   static const tasks = '/sales/me/tasks'; // GET scope=overdue|today|done
   static const followUps = '/sales/me/follow-ups'; // GET
   static const installments = '/sales/me/installments'; // GET
+  static const myLeads = '/sales/my_leads'; // GET filter=… (the My leads page)
 }
 
 class SalesTeamRoutes {
@@ -41,14 +42,62 @@ class SalesTeamRoutes {
   static String list(String kind) => '/sales/team/$kind';
 }
 
+/// The filters of the My leads page, grouped as the page shows them: (filter key, label).
+class MyLeadsFilters {
+  MyLeadsFilters._();
+
+  static const leads = [
+    ('all', 'All'),
+    ('new', 'New'),
+    ('contacted', 'Contacted'),
+    ('follow_ups', 'Follow-ups'),
+    ('missed', 'Missed'),
+    ('called', 'Called'),
+    ('won', 'Won'),
+    ('lost', 'Lost'),
+    ('transferred', 'Transferred'),
+  ];
+  static const installments = [
+    ('installments_missed', 'Missed'),
+    ('installments_upcoming', 'Upcoming'),
+  ];
+  static const tasks = [
+    ('tasks_missed', 'Missed'),
+    ('tasks_pending', 'Pending'),
+    ('tasks_upcoming', 'Upcoming'),
+  ];
+
+  /// The Home stat card (by its `key`) → the filter it opens.
+  static const byCard = {
+    'my_leads': 'all',
+    'new_leads': 'new',
+    'followups': 'follow_ups',
+    'missed': 'missed',
+    'called': 'called',
+    'closed': 'won',
+    'lost': 'lost',
+    'transferred': 'transferred',
+  };
+}
+
 // ── response ───────────────────────────────────────────────────────────────
 /// One page of a Sales Home list: the rows, whether a next page exists, and (Tasks only) the Overdue / Today / Done totals.
 class SalesPage {
-  const SalesPage({required this.items, required this.hasMore, this.counts});
+  const SalesPage({
+    required this.items,
+    required this.hasMore,
+    this.counts,
+    this.total,
+    this.kind,
+  });
 
   final List<Map<String, dynamic>> items;
   final bool hasMore;
   final Map<String, int>? counts;
+
+  /// My leads page only: how many rows the filter has in all (null when not known yet), and what the rows are: lead | installment | task.
+  final int? total;
+  final String? kind;
 
   factory SalesPage.fromJson(Object? body) {
     final m = body is Map ? body : const {};
@@ -60,6 +109,8 @@ class SalesPage {
               .map((e) => e.cast<String, dynamic>())
               .toList(),
       hasMore: m['has_more'] == true,
+      total: m['total'] is num ? (m['total'] as num).toInt() : null,
+      kind: m['kind'] as String?,
       counts:
           c is Map
               ? c.map(
@@ -132,6 +183,14 @@ class SalesMeApi {
   /// Installments I need to chase today or that are late.
   static Future<SalesPage> installments({int offset = 0, int limit = 10}) =>
       _page(SalesMeRoutes.installments, offset, limit);
+
+  /// The My leads page. [filter]: all · new · contacted · follow_ups · missed · called · won · lost · transferred ·
+  /// installments_missed · installments_upcoming · tasks_missed · tasks_pending · tasks_upcoming (see [MyLeadsFilters]).
+  static Future<SalesPage> myLeads(
+    String filter, {
+    int offset = 0,
+    int limit = 10,
+  }) => _page(SalesMeRoutes.myLeads, offset, limit, {'filter': filter});
 
   /// The list for a Home tab key: hot | tasks | followups | installments.
   static Future<SalesPage> forTab(

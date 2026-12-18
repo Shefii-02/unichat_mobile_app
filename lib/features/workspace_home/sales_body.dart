@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:unichat_mobile_app/core/api/sales_api.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unichat_mobile_app/core/permissions/permission_guard.dart';
@@ -263,7 +264,7 @@ class _SalesStaff extends ConsumerWidget {
               '${c['display']}',
               '${c['caption']}',
               _tintOf('${c['tint']}'),
-              () => context.goToRoute(_routeOf(asMap(c['redirect']))),
+              () => context.goToRoute(MyLeadsFilters.byCard['${c['key']}'] != null ? '/my-leads?filter=${MyLeadsFilters.byCard['${c['key']}']}' : _routeOf(asMap(c['redirect']))),
               wide: c['wide'] == true,
             ),
         ]),

@@ -34,6 +34,2064 @@
   ],
   "item": [
     {
+      "name": "0 · My leads page (GET /app/sales/my_leads?filter=)",
+      "description": "The My leads page behind the Home cards. One endpoint, one `filter`; the rows are leads, installments or tasks depending on the filter (`kind`).",
+      "item": [
+        {
+          "name": "Leads (my own, same filters as the Home cards)",
+          "description": "",
+          "item": [
+            {
+              "name": "filter = all",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=all&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "all"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Every lead assigned to me, newest activity first. Also what you get with no `filter`.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=all&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "all"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Every lead assigned to me, newest activity first. Also what you get with no `filter`.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"all\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": true,\n  \"total\": 42\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = new",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=new&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "new"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Stage New (the New leads card).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=new&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "new"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Stage New (the New leads card).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"new\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 9\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = contacted",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=contacted&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "contacted"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Stage Contacted.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=contacted&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "contacted"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Stage Contacted.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"contacted\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": true,\n  \"total\": 14\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = follow_ups",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=follow_ups&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "follow_ups"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "I have an OPEN follow-up due today (the Follow-ups card, `today_pending`).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=follow_ups&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "follow_ups"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "I have an OPEN follow-up due today (the Follow-ups card, `today_pending`).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"follow_ups\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 5\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = missed",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=missed&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "missed"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "A follow-up that was missed and is still pending (the Missed card, `missed_pending`).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=missed&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "missed"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "A follow-up that was missed and is still pending (the Missed card, `missed_pending`).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"missed\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 3\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = called",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=called&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "called"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "I logged a call or note on it today (the Called card).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=called&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "called"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "I logged a call or note on it today (the Called card).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"called\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 6\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = won",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=won&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "won"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Stage Enrolled / won. `closed` is the same.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=won&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "won"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Stage Enrolled / won. `closed` is the same.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"won\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 7\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = closed",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=closed&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "closed"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Alias of `won`.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=closed&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "closed"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Alias of `won`.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"closed\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 7\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = lost",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=lost&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "lost"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Stage Lost. `lost leads` / `lost_leads` are the same.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=lost&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "lost"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Stage Lost. `lost leads` / `lost_leads` are the same.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"lost\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 4\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = Lost Leads",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=Lost Leads&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "Lost Leads"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Alias of `lost` (case and spaces do not matter).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=Lost Leads&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "Lost Leads"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Alias of `lost` (case and spaces do not matter).\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"lost_leads\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 4\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = transferred",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=transferred&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "transferred"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Leads that reached me from someone else.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=transferred&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "transferred"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Leads that reached me from someone else.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"transferred\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 2\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Installments (missed includes the due day)",
+          "description": "",
+          "item": [
+            {
+              "name": "filter = installments_missed",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=installments_missed&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "installments_missed"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Pending / partial installments due **today or earlier** (the due day counts as missed). Rows add `amount`, `seq`, `inst`.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=installments_missed&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "installments_missed"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Pending / partial installments due **today or earlier** (the due day counts as missed). Rows add `amount`, `seq`, `inst`.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"installments_missed\",\n  \"kind\": \"installment\",\n  \"items\": [\n    {\n      \"id\": 9,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Installment #2 \\u00b7 \\u20b915,000\",\n      \"at\": \"2026-12-17\",\n      \"badge\": null,\n      \"overdue\": true,\n      \"amount\": 15000.0,\n      \"seq\": 2,\n      \"inst\": {\n        \"\\u2026\": \"decorated installment (paid, balance, status\\u2026)\"\n      },\n      \"is_hr\": false,\n      \"assigned_name\": \"Arun\",\n      \"last_followup_at\": null\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 3\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = installments_upcoming",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=installments_upcoming&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "installments_upcoming"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Pending / partial installments due **after today**.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=installments_upcoming&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "installments_upcoming"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Pending / partial installments due **after today**.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"installments_upcoming\",\n  \"kind\": \"installment\",\n  \"items\": [\n    {\n      \"id\": 9,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Installment #2 \\u00b7 \\u20b915,000\",\n      \"at\": \"2026-12-28\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"amount\": 15000.0,\n      \"seq\": 2,\n      \"inst\": {\n        \"\\u2026\": \"decorated installment (paid, balance, status\\u2026)\"\n      },\n      \"is_hr\": false,\n      \"assigned_name\": \"Arun\",\n      \"last_followup_at\": null\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 4\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Tasks (missed / pending / upcoming)",
+          "description": "",
+          "item": [
+            {
+              "name": "filter = tasks_missed",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=tasks_missed&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "tasks_missed"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Open tasks due before today.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=tasks_missed&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "tasks_missed"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Open tasks due before today.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"tasks_missed\",\n  \"kind\": \"task\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-15 10:00:00\",\n      \"badge\": null,\n      \"overdue\": true,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 3\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = tasks_pending",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=tasks_pending&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "tasks_pending"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Open tasks due today.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=tasks_pending&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "tasks_pending"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Open tasks due today.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"tasks_pending\",\n  \"kind\": \"task\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 5\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = tasks_upcoming",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=tasks_upcoming&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "tasks_upcoming"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Open tasks scheduled after today.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=tasks_upcoming&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "tasks_upcoming"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Open tasks scheduled after today.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"tasks_upcoming\",\n  \"kind\": \"task\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-22 10:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 4\n}"
+                }
+              ]
+            },
+            {
+              "name": "filter = tasks",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=tasks&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "tasks"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Missed and today together.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=tasks&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "tasks"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Missed and today together.\n\n**Pagination:** `offset` (default 0) + `limit` (default 10, **max 30**). `has_more` says if there is a next page; `total` is how many rows the filter has in all (null for installments until the last page). Filter names are not case sensitive and spaces / dashes count as `_` (`Follow-ups`, `Lost Leads`)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"tasks\",\n  \"kind\": \"task\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 8\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Pagination + errors",
+          "description": "",
+          "item": [
+            {
+              "name": "Page 2",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=all&offset={{nextOffset}}&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "all"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "{{nextOffset}}"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Run a page-1 request first."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has filter, kind, items, has_more, total', () => { ['filter','kind','items','has_more','total'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "pm.collectionVariables.set('nextOffset', parseInt(pm.request.url.query.get('offset') || 0) + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=all&offset={{nextOffset}}&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "all"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "{{nextOffset}}"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Run a page-1 request first."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"all\",\n  \"kind\": \"lead\",\n  \"items\": [],\n  \"has_more\": false,\n  \"total\": 12\n}"
+                }
+              ]
+            },
+            {
+              "name": "Limit too big (500 → 30)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=all&limit=500",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "all"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "500"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=all&limit=500",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "all"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "500"
+                        }
+                      ]
+                    },
+                    "description": ""
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"filter\": \"all\",\n  \"kind\": \"lead\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"new\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"stage\": \"new\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"email\": \"priya@example.com\"\n    }\n  ],\n  \"has_more\": false,\n  \"total\": 12\n}"
+                }
+              ]
+            },
+            {
+              "name": "Unknown filter → 422",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/my_leads?filter=banana",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "my_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "filter",
+                      "value": "banana"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 422",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/my_leads?filter=banana",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "my_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "filter",
+                          "value": "banana"
+                        }
+                      ]
+                    },
+                    "description": ""
+                  },
+                  "status": "Error",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"message\": \"Unknown filter.\"\n}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "1 · For me (the signed-in salesperson)",
       "description": "Everything on the Home for a normal salesperson: only their own leads, tasks, follow-ups and installments.",
       "item": [
@@ -1835,7 +3893,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-15 10:00:00\",\n      \"badge\": null,\n      \"overdue\": true,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"done\": 2\n  }\n}"
+                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-15 10:00:00\",\n      \"badge\": null,\n      \"overdue\": true,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"upcoming\": 4,\n    \"done\": 2\n  }\n}"
                 }
               ]
             },
@@ -1940,7 +3998,112 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"done\": 2\n  }\n}"
+                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"upcoming\": 4,\n    \"done\": 2\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Scope: upcoming (scheduled after today)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/me/tasks?scope=upcoming&offset=0&limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "me",
+                    "tasks"
+                  ],
+                  "query": [
+                    {
+                      "key": "scope",
+                      "value": "upcoming"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Open tasks scheduled after today. `counts` carries all three totals so the app can hide an empty group."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has items array + has_more', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.has_more).to.be.a('boolean'); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "const off = parseInt(pm.request.url.query.get('offset') || 0); pm.collectionVariables.set('nextOffset', off + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/me/tasks?scope=upcoming&offset=0&limit=10",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "me",
+                        "tasks"
+                      ],
+                      "query": [
+                        {
+                          "key": "scope",
+                          "value": "upcoming"
+                        },
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        }
+                      ]
+                    },
+                    "description": "Open tasks scheduled after today. `counts` carries all three totals so the app can hide an empty group."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-22 10:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"upcoming\": 4,\n    \"done\": 2\n  }\n}"
                 }
               ]
             },
@@ -2045,7 +4208,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null,\n      \"done\": true\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"done\": 2\n  }\n}"
+                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null,\n      \"done\": true\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"upcoming\": 4,\n    \"done\": 2\n  }\n}"
                 }
               ]
             },
@@ -2120,7 +4283,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"done\": 2\n  }\n}"
+                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"upcoming\": 4,\n    \"done\": 2\n  }\n}"
                 }
               ]
             },
@@ -2205,7 +4368,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"done\": 2\n  }\n}"
+                  "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"upcoming\": 4,\n    \"done\": 2\n  }\n}"
                 }
               ]
             }
@@ -8195,7 +10358,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"done\": 2\n  }\n}"
+              "body": "{\n  \"tab\": \"tasks\",\n  \"items\": [\n    {\n      \"id\": 55,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Send brochure\",\n      \"subtitle\": \"Priya Nair \\u00b7 call\",\n      \"at\": \"2026-12-18 11:00:00\",\n      \"badge\": null,\n      \"overdue\": false,\n      \"type\": \"call\",\n      \"description\": null,\n      \"task_priority\": \"medium\",\n      \"priority\": \"high\",\n      \"source\": \"wa_chat\",\n      \"origin\": \"Website enquiry\",\n      \"stage\": \"new\",\n      \"email\": null\n    }\n  ],\n  \"has_more\": false,\n  \"counts\": {\n    \"overdue\": 3,\n    \"today\": 5,\n    \"upcoming\": 4,\n    \"done\": 2\n  }\n}"
             }
           ]
         },
