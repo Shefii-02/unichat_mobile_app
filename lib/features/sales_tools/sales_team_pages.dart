@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:unichat_mobile_app/core/api/sales_api.dart';
 import 'package:unichat_mobile_app/core/router/shell_routes.dart';
+import 'package:unichat_mobile_app/features/chat_channels/my_chats.dart';
 import 'package:unichat_mobile_app/core/theme/mockup_palette.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:unichat_mobile_app/features/workspace_home/ws_style.dart';
@@ -243,6 +244,13 @@ class SalesTeamPanel extends ConsumerWidget {
                   () => go('leads'),
                 ),
                 _Card(
+                  _sand,
+                  'No owner',
+                  fmtNum(pool['no_owner']),
+                  'open and lost, nobody owns',
+                  () => go('no_owner'),
+                ),
+                _Card(
                   _rose,
                   'Unassigned',
                   fmtNum(pool['unassigned']),
@@ -272,11 +280,11 @@ class SalesTeamPanel extends ConsumerWidget {
                 _Card(
                   _rose,
                   'Absent staff',
-                  fmtNum(pool['absent_followups']),
-                  'today\u2019s follow-ups at risk',
-                  () => go('overdue'),
+                  fmtNum(pool['absent_staff_leads']),
+                  'leads with staff not in · ${fmtNum(pool['absent_followups'])} follow-ups at risk',
+                  () => go('absent_leads'),
                   btn: 'Reassign',
-                  onBtn: () => go('overdue'),
+                  onBtn: () => go('absent_leads'),
                 ),
               ]),
               const SizedBox(height: 14),
@@ -328,6 +336,34 @@ class SalesTeamPanel extends ConsumerWidget {
                   () => go('new'),
                 ),
               ]),
+              if (((asMap(d['inbox']) ?? {})['channels'] as List?)
+                      ?.isNotEmpty ??
+                  false) ...[
+                const SizedBox(height: 14),
+                _Group('INBOX · UNREAD', [
+                  for (final c
+                      in ((asMap(d['inbox']) ?? {})['channels'] as List)
+                          .whereType<Map>())
+                    _Card(
+                      const {
+                            'wa_chat': _green,
+                            'wa_cloud': _green,
+                            'instagram': _rose,
+                            'messenger': _blue,
+                            'widget': _lav,
+                          }['${c['key']}'] ??
+                          _lav,
+                      '${c['label']}',
+                      c['available'] == false ? '\u2014' : fmtNum(c['unread']),
+                      c['available'] == false
+                          ? 'could not load'
+                          : (c['unit'] == 'conversations'
+                              ? 'chats waiting for staff'
+                              : '${fmtNum(c['chats'])} chats with unread'),
+                      () => openChannel(context, ref, '${c['key']}'),
+                    ),
+                ]),
+              ],
               const SizedBox(height: 14),
               _Group('OVERALL', [
                 _Card(
@@ -907,6 +943,8 @@ class _SalesTeamListPageState extends ConsumerState<SalesTeamListPage> {
     'converted': ('Team converted', Color(0xFF1F6B4A), false),
     'lost': ('Team lost', Color(0xFF4B4A5C), true),
     'new': ('Untouched new leads', Color(0xFF3F37A8), true),
+    'no_owner': ('Leads with no owner', Color(0xFF7A4B12), true),
+    'absent_leads': ('Leads of absent staff', Color(0xFF8C2A1E), true),
   };
 
   final List<Map<String, dynamic>> _items = [];
@@ -926,7 +964,11 @@ class _SalesTeamListPageState extends ConsumerState<SalesTeamListPage> {
       _error = null;
     });
     try {
-      final res = await SalesTeamApi.list(widget.kind, offset: more ? _items.length : 0, limit: 20);
+      final res = await SalesTeamApi.list(
+        widget.kind,
+        offset: more ? _items.length : 0,
+        limit: 20,
+      );
       final rows = res.items;
       if (!mounted) return;
       setState(() {

@@ -158,6 +158,8 @@ KINDS = [
     ("activity", "Today's logged activity by the people you lead.", "Call · interested · Arun"),
     ("converted", "Won (enrolled) leads, newest first.", "Won · Arun"),
     ("lost", "Lost leads, newest first (shows the close reason).", "Price too high · Arun"),
+    ("no_owner", "Leads nobody owns, lost ones included (the pool's \"no owner\" number), newest first.", "Lost · No owner"),
+    ("absent_leads", "Open leads owned by people who have not clocked in today, ready to hand to someone who is in.", "Arun · absent today"),
 ]
 def team_item(sub): return {"id": 101, "lead_id": 101, "name": "Priya Nair", "phone": "919876543210", "title": "Priya Nair", "subtitle": sub, "at": "2026-12-18 09:12:00", "owner_id": 7, "owner": "Arun", "stage": "new"}
 def team_list(kind, desc, sub):
@@ -172,10 +174,29 @@ def team_list(kind, desc, sub):
 team = folder("2 · For team (people who lead a team)", [
     folder("sales_for_team · control panel", [
         req("GET team panel", "/sales/team", None,
-            "Problems, lead pool, today, overall and one row per person. Scope: owner / admin = the whole company; other team heads = only the people they lead (+ unassigned leads). 403 for people who lead nobody.",
-            {"problems": {"unassigned": {"count": 8, "oldest_at": "2026-12-10 09:00:00"}}, "pool": {"total": 81, "assigned": 71, "unassigned": 8, "assigned_people": 6},
-             "today": {"converted": {"count": 1, "value": 20000}, "lost": 2, "new": {"today": 5, "yesterday": 3}}, "overall": {"lost": 14, "won": {"count": 9, "value": 180000}},
-             "attendance": {"staff": 8, "present": 6, "on_time": 5, "late": 1, "on_leave": 1, "absent": 1}, "members": [{"id": 7, "name": "Arun", "open_leads": 12}]}),
+            "One response for the whole Team Home. Scope: owner / admin = the whole company; other team heads = only the people they lead (+ unowned leads). 403 for people who lead nobody.\n\n"
+            "- `header` date, staff counts, monthly target progress\n- `needs_action` the red alerts (absent follow-ups, unassigned, absent staff's leads)\n- `actions` what to fix, biggest first: `{key,label,count,needed,severity,kind,list,action}`; `list` is the drill-down path, `action` is auto_assign / reassign / null\n"
+            "- `pool` lead pool: total, assigned, unassigned, **no_owner**, pending, overdue, absent_followups, **absent_staff_leads**\n- `today` follow-ups, activities, missed, called, converted, lost, new\n- `overall` lost, won, conversion\n- `members` one row per person\n"
+            "- `inbox` unread per channel (WA Chat, WA Cloud, Instagram, Messenger, Website widget); cached 60 s; a channel that cannot be read comes back `available:false`",
+            {"header": {"date": "2026-12-18", "staff": 8, "in": 6, "not_in": 2, "target": {"achieved": 120000, "target": 500000, "progress": 24.0, "per_day_needed": 27000}},
+             "needs_action": {"absent_followups": {"count": 4, "people": ["Arun", "Divya"]}, "unassigned": {"count": 8, "oldest_at": "2026-12-10 09:00:00"}, "absent_staff_leads": {"count": 21, "people": ["Arun", "Divya"]}},
+             "actions": [{"key": "absent_leads", "label": "Move leads of absent staff", "count": 21, "needed": True, "severity": "high", "kind": "absent_leads", "list": "/sales/team/absent_leads", "action": "reassign"},
+                         {"key": "unassigned", "label": "Assign unassigned leads", "count": 8, "needed": True, "severity": "high", "kind": "unassigned", "list": "/sales/team/unassigned", "action": "auto_assign"}],
+             "pool": {"total": 81, "assigned": 71, "assigned_people": 6, "unassigned": 8, "pending": 5, "overdue": 3, "absent_followups": 4, "no_owner": 10, "absent_staff_leads": 21},
+             "today": {"followups": {"total": 12, "done": 7, "left": 5}, "activities": 30, "missed": 2, "called": 18, "converted": {"count": 1, "value": 20000}, "lost": 2, "new": {"today": 5, "yesterday": 3}},
+             "overall": {"lost": 14, "won": {"count": 9, "value": 180000}, "conversion": 11.1},
+             "members": [{"id": 7, "name": "Arun", "avatar": None, "status": "not_in", "tag": "not_in", "overdue": 2, "calls": 0, "followups_done": 0, "followups_due": 3, "won": 0, "open_leads": 12}],
+             "inbox": {"total_unread": 24, "channels": [
+                 {"key": "wa_chat", "label": "WA Chat", "unit": "messages", "available": True, "unread": 5, "chats": 2, "sources": [{"id": 1, "label": "Sales line", "unread": 5, "chats": 2}]},
+                 {"key": "wa_cloud", "label": "WA Cloud", "unit": "messages", "available": True, "unread": 9, "chats": 4, "sources": [{"id": 1, "label": "Main number", "unread": 9, "chats": 4}]},
+                 {"key": "instagram", "label": "Instagram", "unit": "messages", "available": True, "unread": 3, "chats": 2, "sources": []},
+                 {"key": "messenger", "label": "Messenger", "unit": "messages", "available": True, "unread": 6, "chats": 3, "sources": []},
+                 {"key": "widget", "label": "Website widget", "unit": "conversations", "available": True, "unread": 1, "chats": 1, "sources": []}]},
+             "generated_at": "2026-12-18T10:00:00+00:00"},
+            tests=["const b = pm.response.json();",
+                   "pm.test('has every block', () => ['header','needs_action','actions','pool','today','overall','members','inbox'].forEach(k => pm.expect(b).to.have.property(k)));",
+                   "pm.test('pool has no_owner and absent_staff_leads', () => { pm.expect(b.pool).to.have.property('no_owner'); pm.expect(b.pool).to.have.property('absent_staff_leads'); });",
+                   "pm.test('inbox has the five channels', () => pm.expect(b.inbox.channels.map(c => c.key)).to.eql(['wa_chat','wa_cloud','instagram','messenger','widget']));"]),
     ], "One call that powers the whole Team Home."),
     *[team_list(*k) for k in KINDS],
     folder("lead pool filters (web-shared /leads)", [

@@ -5819,7 +5819,7 @@
                   ],
                   "query": []
                 },
-                "description": "Problems, lead pool, today, overall and one row per person. Scope: owner / admin = the whole company; other team heads = only the people they lead (+ unassigned leads). 403 for people who lead nobody."
+                "description": "One response for the whole Team Home. Scope: owner / admin = the whole company; other team heads = only the people they lead (+ unowned leads). 403 for people who lead nobody.\n\n- `header` date, staff counts, monthly target progress\n- `needs_action` the red alerts (absent follow-ups, unassigned, absent staff's leads)\n- `actions` what to fix, biggest first: `{key,label,count,needed,severity,kind,list,action}`; `list` is the drill-down path, `action` is auto_assign / reassign / null\n- `pool` lead pool: total, assigned, unassigned, **no_owner**, pending, overdue, absent_followups, **absent_staff_leads**\n- `today` follow-ups, activities, missed, called, converted, lost, new\n- `overall` lost, won, conversion\n- `members` one row per person\n- `inbox` unread per channel (WA Chat, WA Cloud, Instagram, Messenger, Website widget); cached 60 s; a channel that cannot be read comes back `available:false`"
               },
               "event": [
                 {
@@ -5827,7 +5827,11 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has every block', () => ['header','needs_action','actions','pool','today','overall','members','inbox'].forEach(k => pm.expect(b).to.have.property(k)));",
+                      "pm.test('pool has no_owner and absent_staff_leads', () => { pm.expect(b.pool).to.have.property('no_owner'); pm.expect(b.pool).to.have.property('absent_staff_leads'); });",
+                      "pm.test('inbox has the five channels', () => pm.expect(b.inbox.channels.map(c => c.key)).to.eql(['wa_chat','wa_cloud','instagram','messenger','widget']));"
                     ]
                   }
                 }
@@ -5855,7 +5859,7 @@
                       ],
                       "query": []
                     },
-                    "description": "Problems, lead pool, today, overall and one row per person. Scope: owner / admin = the whole company; other team heads = only the people they lead (+ unassigned leads). 403 for people who lead nobody."
+                    "description": "One response for the whole Team Home. Scope: owner / admin = the whole company; other team heads = only the people they lead (+ unowned leads). 403 for people who lead nobody.\n\n- `header` date, staff counts, monthly target progress\n- `needs_action` the red alerts (absent follow-ups, unassigned, absent staff's leads)\n- `actions` what to fix, biggest first: `{key,label,count,needed,severity,kind,list,action}`; `list` is the drill-down path, `action` is auto_assign / reassign / null\n- `pool` lead pool: total, assigned, unassigned, **no_owner**, pending, overdue, absent_followups, **absent_staff_leads**\n- `today` follow-ups, activities, missed, called, converted, lost, new\n- `overall` lost, won, conversion\n- `members` one row per person\n- `inbox` unread per channel (WA Chat, WA Cloud, Instagram, Messenger, Website widget); cached 60 s; a channel that cannot be read comes back `available:false`"
                   },
                   "status": "OK",
                   "code": 200,
@@ -5866,7 +5870,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"problems\": {\n    \"unassigned\": {\n      \"count\": 8,\n      \"oldest_at\": \"2026-12-10 09:00:00\"\n    }\n  },\n  \"pool\": {\n    \"total\": 81,\n    \"assigned\": 71,\n    \"unassigned\": 8,\n    \"assigned_people\": 6\n  },\n  \"today\": {\n    \"converted\": {\n      \"count\": 1,\n      \"value\": 20000\n    },\n    \"lost\": 2,\n    \"new\": {\n      \"today\": 5,\n      \"yesterday\": 3\n    }\n  },\n  \"overall\": {\n    \"lost\": 14,\n    \"won\": {\n      \"count\": 9,\n      \"value\": 180000\n    }\n  },\n  \"attendance\": {\n    \"staff\": 8,\n    \"present\": 6,\n    \"on_time\": 5,\n    \"late\": 1,\n    \"on_leave\": 1,\n    \"absent\": 1\n  },\n  \"members\": [\n    {\n      \"id\": 7,\n      \"name\": \"Arun\",\n      \"open_leads\": 12\n    }\n  ]\n}"
+                  "body": "{\n  \"header\": {\n    \"date\": \"2026-12-18\",\n    \"staff\": 8,\n    \"in\": 6,\n    \"not_in\": 2,\n    \"target\": {\n      \"achieved\": 120000,\n      \"target\": 500000,\n      \"progress\": 24.0,\n      \"per_day_needed\": 27000\n    }\n  },\n  \"needs_action\": {\n    \"absent_followups\": {\n      \"count\": 4,\n      \"people\": [\n        \"Arun\",\n        \"Divya\"\n      ]\n    },\n    \"unassigned\": {\n      \"count\": 8,\n      \"oldest_at\": \"2026-12-10 09:00:00\"\n    },\n    \"absent_staff_leads\": {\n      \"count\": 21,\n      \"people\": [\n        \"Arun\",\n        \"Divya\"\n      ]\n    }\n  },\n  \"actions\": [\n    {\n      \"key\": \"absent_leads\",\n      \"label\": \"Move leads of absent staff\",\n      \"count\": 21,\n      \"needed\": true,\n      \"severity\": \"high\",\n      \"kind\": \"absent_leads\",\n      \"list\": \"/sales/team/absent_leads\",\n      \"action\": \"reassign\"\n    },\n    {\n      \"key\": \"unassigned\",\n      \"label\": \"Assign unassigned leads\",\n      \"count\": 8,\n      \"needed\": true,\n      \"severity\": \"high\",\n      \"kind\": \"unassigned\",\n      \"list\": \"/sales/team/unassigned\",\n      \"action\": \"auto_assign\"\n    }\n  ],\n  \"pool\": {\n    \"total\": 81,\n    \"assigned\": 71,\n    \"assigned_people\": 6,\n    \"unassigned\": 8,\n    \"pending\": 5,\n    \"overdue\": 3,\n    \"absent_followups\": 4,\n    \"no_owner\": 10,\n    \"absent_staff_leads\": 21\n  },\n  \"today\": {\n    \"followups\": {\n      \"total\": 12,\n      \"done\": 7,\n      \"left\": 5\n    },\n    \"activities\": 30,\n    \"missed\": 2,\n    \"called\": 18,\n    \"converted\": {\n      \"count\": 1,\n      \"value\": 20000\n    },\n    \"lost\": 2,\n    \"new\": {\n      \"today\": 5,\n      \"yesterday\": 3\n    }\n  },\n  \"overall\": {\n    \"lost\": 14,\n    \"won\": {\n      \"count\": 9,\n      \"value\": 180000\n    },\n    \"conversion\": 11.1\n  },\n  \"members\": [\n    {\n      \"id\": 7,\n      \"name\": \"Arun\",\n      \"avatar\": null,\n      \"status\": \"not_in\",\n      \"tag\": \"not_in\",\n      \"overdue\": 2,\n      \"calls\": 0,\n      \"followups_done\": 0,\n      \"followups_due\": 3,\n      \"won\": 0,\n      \"open_leads\": 12\n    }\n  ],\n  \"inbox\": {\n    \"total_unread\": 24,\n    \"channels\": [\n      {\n        \"key\": \"wa_chat\",\n        \"label\": \"WA Chat\",\n        \"unit\": \"messages\",\n        \"available\": true,\n        \"unread\": 5,\n        \"chats\": 2,\n        \"sources\": [\n          {\n            \"id\": 1,\n            \"label\": \"Sales line\",\n            \"unread\": 5,\n            \"chats\": 2\n          }\n        ]\n      },\n      {\n        \"key\": \"wa_cloud\",\n        \"label\": \"WA Cloud\",\n        \"unit\": \"messages\",\n        \"available\": true,\n        \"unread\": 9,\n        \"chats\": 4,\n        \"sources\": [\n          {\n            \"id\": 1,\n            \"label\": \"Main number\",\n            \"unread\": 9,\n            \"chats\": 4\n          }\n        ]\n      },\n      {\n        \"key\": \"instagram\",\n        \"label\": \"Instagram\",\n        \"unit\": \"messages\",\n        \"available\": true,\n        \"unread\": 3,\n        \"chats\": 2,\n        \"sources\": []\n      },\n      {\n        \"key\": \"messenger\",\n        \"label\": \"Messenger\",\n        \"unit\": \"messages\",\n        \"available\": true,\n        \"unread\": 6,\n        \"chats\": 3,\n        \"sources\": []\n      },\n      {\n        \"key\": \"widget\",\n        \"label\": \"Website widget\",\n        \"unit\": \"conversations\",\n        \"available\": true,\n        \"unread\": 1,\n        \"chats\": 1,\n        \"sources\": []\n      }\n    ]\n  },\n  \"generated_at\": \"2026-12-18T10:00:00+00:00\"\n}"
                 }
               ]
             }
@@ -9386,6 +9390,788 @@
                     }
                   ],
                   "body": "{\n  \"kind\": \"lost\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Price too high \\u00b7 Arun\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"owner_id\": 7,\n      \"owner\": \"Arun\",\n      \"stage\": \"new\"\n    }\n  ],\n  \"has_more\": false\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "team list · no_owner",
+          "description": "",
+          "item": [
+            {
+              "name": "Page 1 (default limit 20)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/team/no_owner?offset=0&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "team",
+                    "no_owner"
+                  ],
+                  "query": [
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Leads nobody owns, lost ones included (the pool's \"no owner\" number), newest first.\n\n**Pagination:** `offset` (default 0) + `limit` (default 20, **max 50**). `has_more` tells if another page exists.\n\nRoute: `GET /app/sales/team/no_owner`."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has items array + has_more', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.has_more).to.be.a('boolean'); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "const off = parseInt(pm.request.url.query.get('offset') || 0); pm.collectionVariables.set('nextOffset', off + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/team/no_owner?offset=0&limit=20",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "team",
+                        "no_owner"
+                      ],
+                      "query": [
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "20"
+                        }
+                      ]
+                    },
+                    "description": "Leads nobody owns, lost ones included (the pool's \"no owner\" number), newest first.\n\n**Pagination:** `offset` (default 0) + `limit` (default 20, **max 50**). `has_more` tells if another page exists.\n\nRoute: `GET /app/sales/team/no_owner`."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"kind\": \"no_owner\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Lost \\u00b7 No owner\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"owner_id\": 7,\n      \"owner\": \"Arun\",\n      \"stage\": \"new\"\n    }\n  ],\n  \"has_more\": true\n}"
+                }
+              ]
+            },
+            {
+              "name": "Page 2",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/team/no_owner?offset={{nextOffset}}&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "team",
+                    "no_owner"
+                  ],
+                  "query": [
+                    {
+                      "key": "offset",
+                      "value": "{{nextOffset}}"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Run Page 1 first."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has items array + has_more', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.has_more).to.be.a('boolean'); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "const off = parseInt(pm.request.url.query.get('offset') || 0); pm.collectionVariables.set('nextOffset', off + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/team/no_owner?offset={{nextOffset}}&limit=20",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "team",
+                        "no_owner"
+                      ],
+                      "query": [
+                        {
+                          "key": "offset",
+                          "value": "{{nextOffset}}"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "20"
+                        }
+                      ]
+                    },
+                    "description": "Run Page 1 first."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"kind\": \"no_owner\",\n  \"items\": [],\n  \"has_more\": false\n}"
+                }
+              ]
+            },
+            {
+              "name": "Max page (limit 50)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/team/no_owner?offset=0&limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "team",
+                    "no_owner"
+                  ],
+                  "query": [
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has items array + has_more', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.has_more).to.be.a('boolean'); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "const off = parseInt(pm.request.url.query.get('offset') || 0); pm.collectionVariables.set('nextOffset', off + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/team/no_owner?offset=0&limit=50",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "team",
+                        "no_owner"
+                      ],
+                      "query": [
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "50"
+                        }
+                      ]
+                    },
+                    "description": ""
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"kind\": \"no_owner\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Lost \\u00b7 No owner\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"owner_id\": 7,\n      \"owner\": \"Arun\",\n      \"stage\": \"new\"\n    }\n  ],\n  \"has_more\": false\n}"
+                }
+              ]
+            },
+            {
+              "name": "Limit too big (limit 999 → clamped to 50)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/team/no_owner?offset=0&limit=999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "team",
+                    "no_owner"
+                  ],
+                  "query": [
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "999"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('clamped to 50', () => pm.expect(pm.response.json().items.length).to.be.at.most(50));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/team/no_owner?offset=0&limit=999",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "team",
+                        "no_owner"
+                      ],
+                      "query": [
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "999"
+                        }
+                      ]
+                    },
+                    "description": ""
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"kind\": \"no_owner\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Lost \\u00b7 No owner\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"owner_id\": 7,\n      \"owner\": \"Arun\",\n      \"stage\": \"new\"\n    }\n  ],\n  \"has_more\": false\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "team list · absent_leads",
+          "description": "",
+          "item": [
+            {
+              "name": "Page 1 (default limit 20)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/team/absent_leads?offset=0&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "team",
+                    "absent_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Open leads owned by people who have not clocked in today, ready to hand to someone who is in.\n\n**Pagination:** `offset` (default 0) + `limit` (default 20, **max 50**). `has_more` tells if another page exists.\n\nRoute: `GET /app/sales/team/absent_leads`."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has items array + has_more', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.has_more).to.be.a('boolean'); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "const off = parseInt(pm.request.url.query.get('offset') || 0); pm.collectionVariables.set('nextOffset', off + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/team/absent_leads?offset=0&limit=20",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "team",
+                        "absent_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "20"
+                        }
+                      ]
+                    },
+                    "description": "Open leads owned by people who have not clocked in today, ready to hand to someone who is in.\n\n**Pagination:** `offset` (default 0) + `limit` (default 20, **max 50**). `has_more` tells if another page exists.\n\nRoute: `GET /app/sales/team/absent_leads`."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"kind\": \"absent_leads\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Arun \\u00b7 absent today\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"owner_id\": 7,\n      \"owner\": \"Arun\",\n      \"stage\": \"new\"\n    }\n  ],\n  \"has_more\": true\n}"
+                }
+              ]
+            },
+            {
+              "name": "Page 2",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/team/absent_leads?offset={{nextOffset}}&limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "team",
+                    "absent_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "offset",
+                      "value": "{{nextOffset}}"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Run Page 1 first."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has items array + has_more', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.has_more).to.be.a('boolean'); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "const off = parseInt(pm.request.url.query.get('offset') || 0); pm.collectionVariables.set('nextOffset', off + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/team/absent_leads?offset={{nextOffset}}&limit=20",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "team",
+                        "absent_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "offset",
+                          "value": "{{nextOffset}}"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "20"
+                        }
+                      ]
+                    },
+                    "description": "Run Page 1 first."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"kind\": \"absent_leads\",\n  \"items\": [],\n  \"has_more\": false\n}"
+                }
+              ]
+            },
+            {
+              "name": "Max page (limit 50)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/team/absent_leads?offset=0&limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "team",
+                    "absent_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test('has items array + has_more', () => { pm.expect(b.items).to.be.an('array'); pm.expect(b.has_more).to.be.a('boolean'); });",
+                      "pm.test('never more than the limit', () => pm.expect(b.items.length).to.be.at.most(parseInt(pm.request.url.query.get('limit') || 10)));",
+                      "const off = parseInt(pm.request.url.query.get('offset') || 0); pm.collectionVariables.set('nextOffset', off + b.items.length);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/team/absent_leads?offset=0&limit=50",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "team",
+                        "absent_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "50"
+                        }
+                      ]
+                    },
+                    "description": ""
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"kind\": \"absent_leads\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Arun \\u00b7 absent today\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"owner_id\": 7,\n      \"owner\": \"Arun\",\n      \"stage\": \"new\"\n    }\n  ],\n  \"has_more\": false\n}"
+                }
+              ]
+            },
+            {
+              "name": "Limit too big (limit 999 → clamped to 50)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/app/sales/team/absent_leads?offset=0&limit=999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "sales",
+                    "team",
+                    "absent_leads"
+                  ],
+                  "query": [
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "999"
+                    }
+                  ]
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('clamped to 50', () => pm.expect(pm.response.json().items.length).to.be.at.most(50));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example 200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/app/sales/team/absent_leads?offset=0&limit=999",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "sales",
+                        "team",
+                        "absent_leads"
+                      ],
+                      "query": [
+                        {
+                          "key": "offset",
+                          "value": "0"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "999"
+                        }
+                      ]
+                    },
+                    "description": ""
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"kind\": \"absent_leads\",\n  \"items\": [\n    {\n      \"id\": 101,\n      \"lead_id\": 101,\n      \"name\": \"Priya Nair\",\n      \"phone\": \"919876543210\",\n      \"title\": \"Priya Nair\",\n      \"subtitle\": \"Arun \\u00b7 absent today\",\n      \"at\": \"2026-12-18 09:12:00\",\n      \"owner_id\": 7,\n      \"owner\": \"Arun\",\n      \"stage\": \"new\"\n    }\n  ],\n  \"has_more\": false\n}"
                 }
               ]
             }
