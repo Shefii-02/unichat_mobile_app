@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:unichat_mobile_app/core/api/sales_home_api.dart';
+import 'package:unichat_mobile_app/core/api/sales_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unichat_mobile_app/core/permissions/permission_guard.dart';
 import 'package:unichat_mobile_app/core/theme/mockup_palette.dart';

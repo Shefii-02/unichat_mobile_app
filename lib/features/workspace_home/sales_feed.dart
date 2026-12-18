@@ -9,7 +9,7 @@ import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:unichat_mobile_app/features/wa_cloud/presentation/pages/wa_cloud_inbox_page.dart';
 import 'package:unichat_mobile_app/features/workspace_home/ws_style.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:unichat_mobile_app/core/api/sales_home_api.dart';
+import 'package:unichat_mobile_app/core/api/sales_api.dart';
 import 'package:unichat_mobile_app/core/api/contacts_api.dart';
 import 'package:unichat_mobile_app/core/api/crm_api.dart';
 import 'package:unichat_mobile_app/core/api/installments_api.dart';
@@ -17,7 +17,7 @@ import 'package:unichat_mobile_app/core/api/leads_api.dart';
 import 'package:unichat_mobile_app/core/api/staff_api.dart';
 
 /// The Sales dashboard's work lists as horizontal tabs — Hot leads, Today's tasks, Today's follow-ups, Today's installment follow-ups.
-/// Each tab loads the latest 10 and a "Load more" button fetches the next 10 (GET /home/sales/feed). Every row has: call, WhatsApp (wa.me),
+/// Each tab loads the latest 10 and a "Load more" button fetches the next 10 (GET /sales/me/{hot-leads|tasks|follow-ups|installments}). Every row has: call, WhatsApp (wa.me),
 /// the WA Cloud inbox chat, and a "note / activity" sheet (tapping the row opens that sheet too).
 class SalesFeed extends StatefulWidget {
   const SalesFeed({super.key, this.onChanged}) : rowItem = null;
@@ -74,12 +74,12 @@ class _SalesFeedState extends State<SalesFeed> {
       d.error = null;
     });
     try {
-      final res = await SalesHomeApi.feed(tab, offset: more ? d.items.length : 0, limit: _pageSize, scope: tab == 'tasks' ? _scope : null);
-      final rows = asRows(res['items']);
+      final res = await SalesMeApi.forTab(tab, offset: more ? d.items.length : 0, limit: _pageSize, scope: tab == 'tasks' ? _scope : null);
+      final rows = res.items;
       if (!mounted) return;
       String? switchTo;
-      if (tab == 'tasks' && res['counts'] is Map) {
-        final c = (res['counts'] as Map).map((k, v) => MapEntry('$k', (n(v) ?? 0).toInt()));
+      final c = res.counts;
+      if (tab == 'tasks' && c != null) {
         _counts = c;
         // the open scope ran out (or was empty) — move to the first one that has something
         if ((c[_scope] ?? 0) == 0) {
@@ -93,7 +93,7 @@ class _SalesFeedState extends State<SalesFeed> {
       }
       setState(() {
         d.items = more ? [...d.items, ...rows] : rows;
-        d.hasMore = res['has_more'] == true;
+        d.hasMore = res.hasMore;
         d.loaded = true;
       });
       if (switchTo != null) {

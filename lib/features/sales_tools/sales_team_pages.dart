@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:unichat_mobile_app/core/api/sales_api.dart';
 import 'package:unichat_mobile_app/core/router/shell_routes.dart';
 import 'package:unichat_mobile_app/core/theme/mockup_palette.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:unichat_mobile_app/features/workspace_home/ws_style.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// GET /home/sales/team — the manager's control panel data (problems, lead pool, today, overall, people).
+/// GET /sales/team — the manager's control panel data (problems, lead pool, today, overall, people).
 final salesTeamProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
-  (ref) => Api.one('/home/sales/team'),
+  (ref) => SalesTeamApi.panel(),
 );
 
 // Teamzo Sales Team design tokens (Home · Team view): indigo header, teal actions, soft tints with a dark number and a mid-tone label.
@@ -886,7 +887,7 @@ class _Member extends StatelessWidget {
   }
 }
 
-/// Drill-down list behind a Team card (GET /home/sales/team/list?kind=…). Shared layout: coloured header, lead cards, pinned bottom bar.
+/// Drill-down list behind a Team card (GET /sales/team/{kind}). Shared layout: coloured header, lead cards, pinned bottom bar.
 class SalesTeamListPage extends ConsumerStatefulWidget {
   const SalesTeamListPage({super.key, required this.kind});
   final String kind;
@@ -925,20 +926,13 @@ class _SalesTeamListPageState extends ConsumerState<SalesTeamListPage> {
       _error = null;
     });
     try {
-      final res = await Api.one(
-        '/home/sales/team/list',
-        query: {
-          'kind': widget.kind,
-          'offset': more ? _items.length : 0,
-          'limit': 20,
-        },
-      );
-      final rows = asRows(res['items']);
+      final res = await SalesTeamApi.list(widget.kind, offset: more ? _items.length : 0, limit: 20);
+      final rows = res.items;
       if (!mounted) return;
       setState(() {
         if (!more) _items.clear();
         _items.addAll(rows);
-        _more = res['has_more'] == true;
+        _more = res.hasMore;
       });
     } catch (e) {
       if (mounted) setState(() => _error = apiErrorMessage(e));
