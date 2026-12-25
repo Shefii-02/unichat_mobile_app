@@ -191,4 +191,9 @@ extension FlowexaContext on BuildContext {
   Color get altSurface =>
       Theme.of(this).extension<_Flowexa>()?.surfaceAlt ?? AppPalette.surfaceAlt;
   Color get accentColor => Theme.of(this).colorScheme.primary;
+  /// Main text colour on a card — dark in light mode, light in dark mode.
+  Color get inkColor => Theme.of(this).colorScheme.onSurface;
+  /// Card / row background that follows the theme.
+  Color get cardSurface => Theme.of(this).colorScheme.surface;
+  Color get pageGround => Theme.of(this).scaffoldBackgroundColor;
 }

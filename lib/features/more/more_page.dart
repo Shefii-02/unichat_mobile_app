@@ -5,6 +5,8 @@ import 'package:unichat_mobile_app/core/nav/app_modules.dart';
 import 'package:unichat_mobile_app/core/nav/hidden_modules_provider.dart';
 import 'package:unichat_mobile_app/core/theme/app_theme.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/providers/auth_provider.dart';
+import 'package:unichat_mobile_app/features/quick_access/sales_menu.dart';
+import 'package:unichat_mobile_app/features/workspace/workspace_provider.dart';
 
 class MorePage extends ConsumerWidget {
   const MorePage({super.key});
@@ -27,6 +29,9 @@ class MorePage extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 24),
           children: [
+            // Sales workspace: its own menu first (the same one as the quick-access sheet), then the whole catalogue below
+            if (ref.watch(activeWorkspaceProvider) == 'sales')
+              Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: SalesMenuSections(onOpen: () {})),
             for (final group in AppModules.groupsWithContent) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),

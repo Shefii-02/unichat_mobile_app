@@ -14,7 +14,7 @@ class HrBreakTypesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Break Types')),
-      floatingActionButton: FloatingActionButton(onPressed: () => _editBreakType(context), child: const Icon(Icons.add_rounded)),
+      floatingActionButton: FloatingActionButton(heroTag: null, onPressed: () => _editBreakType(context), child: const Icon(Icons.add_rounded)),
       body: ProviderList(
       provider: hrBreakTypesAdminProvider,
       emptyLabel: 'No break types configured',

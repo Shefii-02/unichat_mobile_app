@@ -44,7 +44,7 @@ class _MediaLibraryTabState extends ConsumerState<_MediaLibraryTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _upload(context),
         icon: const Icon(Icons.upload_rounded),
         label: const Text('Upload'),
@@ -142,7 +142,7 @@ class _CreativesTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _newCreative(context, ref),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New creative'),

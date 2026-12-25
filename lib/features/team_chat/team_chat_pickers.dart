@@ -154,7 +154,7 @@ class _NewGroupPageState extends ConsumerState<NewGroupPage> {
       appBar: GlassAppBar(title: Text(_adding ? 'Add members' : 'New group', style: const TextStyle(fontWeight: FontWeight.w800))),
       floatingActionButton: _sel.isEmpty
           ? null
-          : FloatingActionButton.extended(
+          : FloatingActionButton.extended(heroTag: null, 
               backgroundColor: Glass.accent,
               foregroundColor: Colors.white,
               onPressed: _busy ? null : _submit,

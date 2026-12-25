@@ -13,7 +13,7 @@ class WaCloudAutomationsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Agent Automations')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _editRule(context, ref, null),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New rule'),

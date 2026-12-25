@@ -19,7 +19,7 @@ class RolesPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Roles')),
       floatingActionButton: canManage
-          ? FloatingActionButton.extended(onPressed: () => open(null), icon: const Icon(Icons.add_rounded), label: const Text('New role'))
+          ? FloatingActionButton.extended(heroTag: null, onPressed: () => open(null), icon: const Icon(Icons.add_rounded), label: const Text('New role'))
           : null,
       body: ProviderList(
         provider: rolesListProvider,

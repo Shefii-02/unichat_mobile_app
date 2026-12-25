@@ -59,7 +59,7 @@ class _AutomationRulesPageState extends ConsumerState<AutomationRulesPage> {
           title: const Text('Automation Rules'),
           bottom: const TabBar(tabs: [Tab(text: 'Rules'), Tab(text: 'Logs')]),
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: FloatingActionButton.extended(heroTag: null, 
           onPressed: () => _edit(context, null),
           icon: const Icon(Icons.add_rounded),
           label: const Text('New rule'),

@@ -85,64 +85,41 @@ class ClockInRequiredPage extends ConsumerWidget {
               padding: const EdgeInsets.all(28),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Who is using this device — greeting, photo, name, phone and a daily quote.
-                  _WelcomeCard(
-                    name: user?.name ?? '',
-                    phone: user?.phone ?? '',
-                    avatar: resolveStorageUrl(user?.avatar),
-                    onBreak: onBreak,
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Container(
-                        width: 84,
-                        height: 84,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: 0.12,
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          onBreak
-                              ? Icons.free_breakfast_rounded
-                              : Icons.work_history_rounded,
-                          size: 40,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      const SizedBox(height: 22),
-                      Text(
-                        onBreak ? "You're on a break" : 'Start your day',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 4),
-                  Text(
-                    _dateLabel(today),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: context.mutedColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                  // Who this is — the same plain header as the employee profile: name, then one muted line.
+                  _Enter(
+                    child: _WhoRow(
+                      name: user?.name ?? '',
+                      phone: user?.phone ?? '',
+                      avatar: resolveStorageUrl(user?.avatar),
+                      onBreak: onBreak,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 32),
+                  _Enter(
+                    delay: 100,
+                    child: Text(
+                      onBreak ? "You're on a break" : 'Start your day',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Text(
                     onBreak
                         ? 'End your break to keep using the app.'
-                        : "You need to clock in before you can use the app today.",
-                    textAlign: TextAlign.center,
+                        : 'You need to clock in before you can use the app today.',
                     style: TextStyle(color: context.mutedColor, height: 1.4),
                   ),
+                  const SizedBox(height: 22),
+                  _Enter(
+                    delay: 200,
+                    child: _LiveClock(date: _dateLabel(today)),
+                  ),
+                  const SizedBox(height: 20),
+                  _Enter(delay: 300, child: _DetailsCard(onBreak: onBreak)),
                   SizedBox(height: onBreak ? 20 : 0),
                   // Always present (never `if (...) ...` inserted/removed from this Column) —
                   // `openBreak` comes from `meAsync`, a *different* async provider from `gate`
@@ -163,24 +140,27 @@ class ClockInRequiredPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SwipeActionButton(
-                      label: onBreak ? 'End break' : 'Clock in',
-                      icon:
-                          onBreak
-                              ? Icons.play_arrow_rounded
-                              : Icons.login_rounded,
-                      color: Theme.of(context).colorScheme.primary,
-                      height: 54,
-                      onSwipe:
-                          () => _act(
-                            context,
-                            ref,
-                            onBreak: onBreak,
-                            from: from,
-                            settings: settings,
-                          ),
+                  _Enter(
+                    delay: 360,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: SwipeActionButton(
+                        label: onBreak ? 'End break' : 'Clock in',
+                        icon:
+                            onBreak
+                                ? Icons.play_arrow_rounded
+                                : Icons.login_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                        height: 54,
+                        onSwipe:
+                            () => _act(
+                              context,
+                              ref,
+                              onBreak: onBreak,
+                              from: from,
+                              settings: settings,
+                            ),
+                      ),
                     ),
                   ),
                   if (!onBreak) ...[
@@ -195,22 +175,24 @@ class ClockInRequiredPage extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: () async {
-                      if (!await confirm(
-                        context,
-                        title: 'Sign out?',
-                        message: 'You will need to sign back in.',
-                        destructive: true,
-                        confirmLabel: 'Sign out',
-                      )) {
-                        return;
-                      }
-                      await ref
-                          .read(authProvider.notifier)
-                          .logout(clearAppLock: true);
-                    },
-                    child: const Text('Sign out instead'),
+                  Center(
+                    child: TextButton(
+                      onPressed: () async {
+                        if (!await confirm(
+                          context,
+                          title: 'Sign out?',
+                          message: 'You will need to sign back in.',
+                          destructive: true,
+                          confirmLabel: 'Sign out',
+                        )) {
+                          return;
+                        }
+                        await ref
+                            .read(authProvider.notifier)
+                            .logout(clearAppLock: true);
+                      },
+                      child: const Text('Sign out instead'),
+                    ),
                   ),
                 ],
               ),
@@ -248,6 +230,63 @@ class ClockInRequiredPage extends ConsumerWidget {
     if (ok || !ref.read(attendanceGateProvider).blocks) {
       context.go((from != null && from.isNotEmpty) ? from : '/home');
     }
+  }
+}
+
+/// The time right now, ticking every second (h:mm:ss am/pm), with the date under it.
+class _LiveClock extends StatefulWidget {
+  const _LiveClock({required this.date});
+  final String date;
+
+  @override
+  State<_LiveClock> createState() => _LiveClockState();
+}
+
+class _LiveClockState extends State<_LiveClock> {
+  Timer? _t;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Column(
+      children: [
+        Text(
+          DateFormat('h:mm:ss a').format(_now),
+          key: const ValueKey('live-clock'),
+          style: TextStyle(
+            fontSize: 34,
+            fontWeight: FontWeight.w800,
+            color: primary,
+            letterSpacing: 0.5,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          widget.date,
+          style: TextStyle(
+            color: context.mutedColor,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -406,8 +445,9 @@ String _quoteOfTheDay() {
   return _quotes[(d.year * 366 + d.month * 31 + d.day) % _quotes.length];
 }
 
-class _WelcomeCard extends StatelessWidget {
-  const _WelcomeCard({
+/// Avatar, name and one muted line (greeting · phone) — the same plain header as the employee profile page.
+class _WhoRow extends StatelessWidget {
+  const _WhoRow({
     required this.name,
     required this.phone,
     required this.avatar,
@@ -420,137 +460,121 @@ class _WelcomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
     final g = _greeting(onBreak);
+    final sub = [g.text, if (phone.isNotEmpty) phone].join(' · ');
+    return Row(
+      children: [
+        AppAvatar(name: name, imageUrl: avatar, size: 52),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: context.mutedColor),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A plain bordered card of label / value rows (like the profile's Job card), then the quote of the day.
+class _DetailsCard extends StatelessWidget {
+  const _DetailsCard({required this.onBreak});
+  final bool onBreak;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final line = theme.dividerColor.withValues(alpha: 0.6);
+    Widget row(String k, String v, {Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Text(k, style: TextStyle(fontSize: 13, color: context.mutedColor)),
+          const Spacer(),
+          Text(
+            v,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: primary.withValues(alpha: 0.15)),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.10),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: line),
       ),
-      clipBehavior: Clip.antiAlias,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Greeting strip
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            color: primary.withValues(alpha: 0.10),
-            child: Text(
-              '${g.emoji}  ${g.text}!',
-              style: TextStyle(
-                color: primary,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.3,
-              ),
-            ),
+          row(
+            'Status',
+            onBreak ? 'On break' : 'Not clocked in',
+            color: onBreak ? const Color(0xFFB45309) : const Color(0xFFB91C1C),
           ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    // Photo with ring
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: primary, width: 2.5),
-                      ),
-                      child: AppAvatar(name: name, imageUrl: avatar, size: 76),
-                    ),
-                    const SizedBox(width: 5),
-                    Column(
-                      children: [
-                        const SizedBox(height: 12),
-                        Text(
-                          name,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.phone_iphone_rounded,
-                                size: 14,
-                                color: primary,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                phone,
-                                style: TextStyle(
-                                  color: primary,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-                // Quote with accent bar
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        width: 4,
-                        decoration: BoxDecoration(
-                          color: primary,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          '“${_quoteOfTheDay()}”',
-                          style: TextStyle(
-                            color: context.mutedColor,
-                            fontSize: 13,
-                            height: 1.45,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          Divider(height: 1, color: line),
+          const SizedBox(height: 12),
+          Text(
+            _quoteOfTheDay(),
+            style: TextStyle(
+              color: context.mutedColor,
+              fontSize: 12.5,
+              height: 1.45,
+              fontStyle: FontStyle.italic,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Fades and slides a block up once when the page opens; [delay] (ms) staggers one block after another.
+class _Enter extends StatelessWidget {
+  const _Enter({required this.child, this.delay = 0});
+  final Widget child;
+  final int delay;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 450 + delay),
+      curve: Interval(delay / (450 + delay), 1, curve: Curves.easeOutCubic),
+      builder:
+          (_, t, c) => Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, 18 * (1 - t)),
+              child: c,
+            ),
+          ),
+      child: child,
     );
   }
 }

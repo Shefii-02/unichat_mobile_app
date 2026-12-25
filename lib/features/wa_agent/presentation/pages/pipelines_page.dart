@@ -25,7 +25,7 @@ class PipelinesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('AI Pipelines')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _openEditor(context, ref, null),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New pipeline'),

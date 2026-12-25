@@ -1,3 +1,4 @@
+import 'package:unichat_mobile_app/core/utils/dial.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -186,7 +187,7 @@ class WhatsAppBubble extends StatelessWidget {
           Text(names.isNotEmpty ? names.join(', ') : 'Contact', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: textColor)),
           for (final n in numbers)
             GestureDetector(
-              onTap: () => launchUrl(Uri.parse('tel:${n.replaceAll(RegExp(r'[^0-9+]'), '')}')),
+              onTap: () => launchUrl(Uri.parse(dialUrl(n))),
               child: Text(n, style: TextStyle(fontSize: 13, color: textColor.withValues(alpha: 0.8), decoration: TextDecoration.underline)),
             ),
         ]),

@@ -14,7 +14,7 @@ class HrPayrollsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Payrolls')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _generatePayrollRun(context),
         icon: const Icon(Icons.receipt_long_rounded),
         label: const Text('Generate run'),

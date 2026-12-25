@@ -127,7 +127,7 @@ class _WaSessionsPageState extends ConsumerState<WaSessionsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Sessions')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _newSession(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New session'),

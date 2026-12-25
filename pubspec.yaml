@@ -1,7 +1,7 @@
 name: unichat_mobile_app
 description: "Teamzo — One Team One App"
 #publish_to: 'none'
-version: 0.0.3+6
+version: 0.0.5+8
 
 environment:
   sdk: ^3.7.0
@@ -64,7 +64,6 @@ dependencies:
   url_launcher: ^6.3.1
   permission_handler: ^11.3.1
   geolocator: ^13.0.1
-  call_log: ^5.0.3   # Android: reads the phone's call history for automatic call logging
   flutter_animate: ^4.5.0
   connectivity_plus: ^6.0.5
   share_plus: ^10.0.2

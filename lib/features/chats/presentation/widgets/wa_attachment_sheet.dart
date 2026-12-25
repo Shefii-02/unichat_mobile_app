@@ -328,7 +328,7 @@ class _VoiceRecorderSheetState extends State<_VoiceRecorderSheet> {
                   iconSize: 32,
                   tooltip: 'Discard',
                 ),
-                FloatingActionButton(
+                FloatingActionButton(heroTag: null, 
                   onPressed: _recording ? _stopAndSend : null,
                   backgroundColor: AppColors.primary,
                   child: const Icon(Icons.send_rounded, color: Colors.white),

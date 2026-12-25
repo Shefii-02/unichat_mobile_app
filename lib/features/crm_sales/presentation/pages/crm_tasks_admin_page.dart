@@ -54,7 +54,7 @@ class _CrmTasksAdminPageState extends ConsumerState<CrmTasksAdminPage> with Sing
             ? null
             : TabBar(controller: _tabs, tabs: const [Tab(text: 'To-do list'), Tab(text: 'Scheduled')]),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _form(context),
         icon: const Icon(Icons.add_rounded),
         label: Text('New $label'),

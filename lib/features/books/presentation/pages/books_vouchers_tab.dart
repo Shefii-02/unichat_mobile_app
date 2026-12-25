@@ -109,7 +109,7 @@ class _BooksVouchersTabState extends State<BooksVouchersTab> with AutomaticKeepA
     super.build(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(onPressed: _newMenu, icon: const Icon(Icons.add_rounded), label: const Text('Voucher')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: _newMenu, icon: const Icon(Icons.add_rounded), label: const Text('Voucher')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),

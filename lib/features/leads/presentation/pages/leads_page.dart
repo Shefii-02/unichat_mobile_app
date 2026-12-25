@@ -39,11 +39,16 @@ class LeadsPage extends StatefulWidget {
   State<LeadsPage> createState() => _LeadsPageState();
 }
 
+/// The Missed tab's key in [_stageFilters]. Never sent as a stage: it selects the `fu_missed_pending` card filter instead.
+const _missedTab = '__missed';
+const _missedCard = 'fu_missed_pending';
+
 const _stageFilters = <(String label, String? stage)>[
   ('All', null),
   ('New', 'new'),
   ('Contacted', 'contacted'),
   ('Follow-up', 'follow_up'),
+  ('Missed', _missedTab),   // not a stage: missed follow-ups (followup=missed_pending), kept in this strip so it opens like the others
   ('Won', 'enrolled'),
   ('Lost', 'lost'),
 ];
@@ -262,7 +267,7 @@ class _LeadsPageState extends State<LeadsPage> {
       key: _scaffoldKey,
       endDrawer: _filterDrawer(),
       onEndDrawerChanged: (open) { if (open) setState(() {}); },   // rebuild so the drawer starts from the filters that are really on
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton(heroTag: null, 
         backgroundColor: M.lavenderMuted,
         onPressed: _createLead,
         child: const Icon(Icons.add_rounded),
@@ -523,12 +528,20 @@ class _LeadsPageState extends State<LeadsPage> {
   /// " 12" after a tab's name: leads in that stage (All = every lead in scope) — from GET /leads/analytics, the same call as the summary cards.
   String _tabCount(String? stage) {
     if (_an.isEmpty) return '';
+    if (stage == _missedTab) {
+      final fm = _an['followups_missed'];
+      final pending = fm is Map ? (fm['pending'] as num?)?.toInt() : null;
+      return pending == null ? '' : ' $pending';
+    }
     final v = stage == null ? _an['total'] : (_an['by_stage'] is Map ? (_an['by_stage'] as Map)[stage] : null);
     final n = (v as num?)?.toInt() ?? (stage == null ? null : 0);
     return n == null ? '' : ' $n';
   }
 
-  /// Stage tabs (All · New · Contacted · Follow-up · Won · Lost) with the filter button inline at the end — it opens the drawer for the rest.
+  /// Is this tab the lit one? Missed is lit by its card; every other tab by its stage (and then no Missed card is active).
+  bool lit(String? tab) => tab == _missedTab ? _card == _missedCard : (_stage == tab && _card != _missedCard);
+
+  /// Stage tabs (All · New · Contacted · Follow-up · Missed · Won · Lost) with the filter button inline at the end — it opens the drawer for the rest.
   Widget _filterBar() {
     final extra = (_onlyStarred ? 1 : 0) + (_mineOnly && !_inSales ? 1 : 0) + (_priority != null ? 1 : 0) + (_source != null ? 1 : 0) + (_contacted != null ? 1 : 0) + (_created.isNotEmpty ? 1 : 0) + (_openOnly ? 1 : 0);
     return Padding(
@@ -544,15 +557,18 @@ class _LeadsPageState extends State<LeadsPage> {
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
-                    setState(() { _stage = f.$2; _card = ''; });
+                    setState(() {
+                      if (f.$2 == _missedTab) { _stage = null; _card = _missedCard; }   // list: GET /leads?assigned_to=me&followup=missed_pending
+                      else { _stage = f.$2; _card = ''; }
+                    });
                     _load(reset: true);
                   },
                   child: Container(
                     height: 34,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: _stage == f.$2 ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(8)),
-                    child: Text('${f.$1}${_tabCount(f.$2)}', style: TextStyle(fontSize: 12.5, fontWeight: _stage == f.$2 ? FontWeight.w600 : FontWeight.w400, color: _stage == f.$2 ? const Color(0xFF16151F) : const Color(0xFF5B5A6B))),
+                    decoration: BoxDecoration(color: lit(f.$2) ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(8)),
+                    child: Text('${f.$1}${_tabCount(f.$2)}', style: TextStyle(fontSize: 12.5, fontWeight: lit(f.$2) ? FontWeight.w600 : FontWeight.w400, color: lit(f.$2) ? const Color(0xFF16151F) : const Color(0xFF5B5A6B))),
                   ),
                 ),
             ]),
@@ -707,12 +723,13 @@ class _LeadsPageState extends State<LeadsPage> {
     final name = '${contact['name'] ?? ''}'.trim();
     final phone = '${contact['phone'] ?? ''}';
     final stage = lead['stage'] as String? ?? 'new';
+    final product = '${(lead['listing'] as Map?)?['title'] ?? ''}'.trim();   // the product / service enquired about
     final item = <String, dynamic>{
       'id': lead['id'],
       'lead_id': lead['id'],
       'name': name.isEmpty ? (phone.isEmpty ? 'Unknown' : phone) : name,
       'phone': phone,
-      'subtitle': stageLabel(stage),
+      'subtitle': product.isEmpty ? stageLabel(stage) : '${stageLabel(stage)} · 🎓 $product',
       'show_phone': true,
       'at': lead['last_activity_at'] ?? lead['updated_at'] ?? lead['created_at'],
       'overdue': false,
@@ -743,7 +760,7 @@ Future<bool> showNewLeadSheet(BuildContext context) async {
   final data = <String, dynamic>{};
   final who = LeadContactState();
   final form = LeadFormState();
-  bool addToMine = true;   // new leads go to "My leads" unless another staff member is picked
+  bool addToMine = true;   // new leads go to "My leads" unless it is unticked (then an optional "Assign to" shows)
   int? openLeadId;   // set when the customer already has an open lead and the staff chose to go to it
   final ok = await showFormSheet(
     context,
@@ -763,25 +780,34 @@ Future<bool> showNewLeadSheet(BuildContext context) async {
             initial: 'medium',
             onSaved: (v) => data['priority'] = v ?? 'medium',
           ),
+          // "Add to my leads" is ticked by default; unticking it reveals an optional "Assign to" (ticked = mine, whatever was picked is ignored)
           StatefulBuilder(
-            builder: (_, setS) => CheckboxListTile(
-              value: addToMine,
-              onChanged: (v) => setS(() => addToMine = v ?? true),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('Add to my leads', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-              subtitle: const Text('Assigned to you — it appears under My leads. Picking another staff member below overrides this.', style: TextStyle(fontSize: 11.5)),
+            builder: (_, setS) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CheckboxListTile(
+                  value: addToMine,
+                  onChanged: (v) => setS(() => addToMine = v ?? true),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Add to my leads', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                    addToMine
+                        ? 'Assigned to you — it appears under My leads.'
+                        : 'Not added to your leads. Pick who gets it below, or leave it empty and the assignment rules decide.',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                ),
+                if (!addToMine && staff.isNotEmpty)
+                  FSelect<Map<String, dynamic>>(
+                    label: 'Assign to (optional)',
+                    options: staff,
+                    labelOf: (s) => '${s['name']}',
+                    onSaved: (s) => s?['id'] != null ? data['assigned_to'] = s!['id'] : null,
+                  ),
+              ],
             ),
           ),
-          if (staff.isNotEmpty)
-            FSelect<Map<String, dynamic>>(
-              label: 'Assign to (optional)',
-              options: staff,
-              labelOf: (s) => '${s['name']}',
-              onSaved:
-                  (s) =>
-                      s?['id'] != null ? data['assigned_to'] = s!['id'] : null,
-            ),
           FText(
             label: 'Notes',
             maxLines: 3,
@@ -794,8 +820,11 @@ Future<bool> showNewLeadSheet(BuildContext context) async {
       data.addAll(form.originData());
       if (form.categories.isNotEmpty) data['categories'] = form.categories;
       if (form.itemId != null) data['listing_id'] = form.itemId;
-      // "Add to my leads": assign to me unless another staff member was chosen
-      if (addToMine && data['assigned_to'] == null && myId != null) data['assigned_to'] = myId;
+      // "Add to my leads": ticked = assigned to me; unticked = the staff member picked, or nobody (the assignment rules decide)
+      if (addToMine) {
+        data.remove('assigned_to');   // ticked = mine, even if a staff member was picked before it was ticked again
+        if (myId != null) data['assigned_to'] = myId;
+      }
       try {
         await LeadsApi.create(data: data);
       } on DioException catch (e) {

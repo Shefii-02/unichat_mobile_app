@@ -13,17 +13,27 @@ import 'package:unichat_mobile_app/features/modules/module_providers.dart';
 /// the purple hero summary, pastel stat tiles, plain section headers and soft rounded list cards.
 
 /// One call per workspace (GET /home/{workspace}) — everything its Home shows; empty sections come back empty, never as an error.
-final wsHomeProvider = FutureProvider.family<Map<String, dynamic>, String>(
-  (ref, key) async {
-    final res = await Api.one('/home/$key');
-    // debug log: the Home response (cards / today / followups / totals) so the card numbers can be checked
-    if (kDebugMode) debugPrint('[home/$key] ${const JsonEncoder.withIndent('  ').convert(res)}', wrapWidth: 1024);
-    return res;
-  },
-);
+final wsHomeProvider = FutureProvider.family<Map<String, dynamic>, String>((
+  ref,
+  key,
+) async {
+  final res = await Api.one('/home/$key');
+  // debug log: the Home response (cards / today / followups / totals) so the card numbers can be checked
+  if (kDebugMode)
+    debugPrint(
+      '[home/$key] ${const JsonEncoder.withIndent('  ').convert(res)}',
+      wrapWidth: 1024,
+    );
+  return res;
+});
+
 /// The Sales Home stat cards from GET /api/v1/app/sales/dashboard. Re-fetches whenever the Home itself is refreshed.
-final salesDashboardProvider = FutureProvider<List<Map<String, dynamic>>>((ref) {
-  ref.watch(wsHomeProvider('sales')); // an invalidate / pull-to-refresh of the Home reloads the cards too
+final salesDashboardProvider = FutureProvider<List<Map<String, dynamic>>>((
+  ref,
+) {
+  ref.watch(
+    wsHomeProvider('sales'),
+  ); // an invalidate / pull-to-refresh of the Home reloads the cards too
   return SalesHomeApi.dashboard();
 });
 final wsAccountsProvider = FutureProvider<Map<String, dynamic>>(
@@ -726,4 +736,97 @@ class WsLoadError extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// A round icon with its label underneath and a number in a circle at the top right. [count] is hidden when 0; [badge] shows text instead
+/// (a percentage, "!" …) and is always shown. Tap it to open whatever the number counts.
+class WsRoundCount extends StatelessWidget {
+  const WsRoundCount({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.tint,
+    required this.onTap,
+    this.count = 0,
+    this.badge,
+    this.badgeColor = const Color(0xFFEF4444),
+  });
+  final IconData icon;
+  final String label;
+  final int count;
+  final String? badge;
+  final Color badgeColor;
+  final Tint tint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = badge ?? (count > 0 ? (count > 99 ? '99+' : '$count') : null);
+    return InkResponse(
+      onTap: onTap,
+      radius: 40,
+      child: SizedBox(
+        width: 62,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: tint.$1,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: tint.$2, size: 24),
+                ),
+                if (text != null)
+                  Positioned(
+                    top: -4,
+                    right: -6,
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 20,
+                        minHeight: 20,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: badgeColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.surface,
+                          width: 2,
+                        ),
+                      ),
+                      child: Text(
+                        text,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: tint.$3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -46,7 +46,7 @@ class _BooksLedgersTabState extends State<BooksLedgersTab> with AutomaticKeepAli
     super.build(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _form(null), icon: const Icon(Icons.add_rounded), label: const Text('Ledger'),
       ),
       body: Column(children: [

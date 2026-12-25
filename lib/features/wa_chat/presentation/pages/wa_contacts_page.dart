@@ -100,7 +100,7 @@ class _WaContactsPageState extends State<WaContactsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('${widget.sessionLabel} · Contacts')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: _syncingAll ? null : _syncAll,
         icon: _syncingAll
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))

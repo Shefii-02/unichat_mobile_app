@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:unichat_mobile_app/core/api/sales_api.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unichat_mobile_app/core/permissions/permission_guard.dart';
@@ -14,6 +13,7 @@ import 'package:unichat_mobile_app/features/chat_channels/my_chats.dart';
 import 'package:unichat_mobile_app/features/leads/presentation/pages/leads_page.dart';
 import 'package:unichat_mobile_app/features/sales_tools/sales_team_pages.dart';
 import 'package:unichat_mobile_app/features/workspace_home/sales_feed.dart';
+import 'package:unichat_mobile_app/features/workspace_home/sales_home_prefs.dart';
 import 'package:unichat_mobile_app/features/workspace_home/ws_style.dart';
 
 /// Sales workspace Home. A plain sales member sees their own day (My leads, follow-ups, calls); a team head / manager gets a My | Team switch.
@@ -32,7 +32,7 @@ class _SalesBodyState extends ConsumerState<SalesBody> {
         PermissionGuard.isManager ||
         PermissionGuard.can('staff.view') ||
         PermissionGuard.can('hr.manage');
-    if (!head) return const _SalesStaff(toggle: ClockStrip());
+    // if (!head) return const _SalesStaff(toggle: ClockStrip());
     final toggle = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -151,9 +151,7 @@ class _SalesStaff extends ConsumerWidget {
         Container(
           padding: const EdgeInsets.fromLTRB(0, 10, 0, 22),
           width: double.infinity,
-          decoration: const BoxDecoration(
-            color: M.heroBg,
-          ),
+          decoration: const BoxDecoration(color: M.heroBg),
           child: ClockStrip(),
         ),
         // SizedBox(height: 12),
@@ -184,6 +182,13 @@ class _SalesStaff extends ConsumerWidget {
           child: Row(
             children: [
               action(
+                Icons.today_rounded,
+                'My day',
+                tintAmber,
+                () => context.push('/my-day'),
+              ),
+              const SizedBox(width: 8),
+              action(
                 Icons.person_add_alt_1_rounded,
                 'Add lead',
                 tintLavender,
@@ -202,7 +207,9 @@ class _SalesStaff extends ConsumerWidget {
                 Icons.event_available_outlined,
                 'Follow-ups',
                 tintBlue,
-                () => context.goToRoute('/leads?card=fu_due'),
+                () => context.goToRoute(
+                  '/leads?stage=follow_up',
+                ), // the Leads screen's Follow-up tab
               ),
               const SizedBox(width: 8),
               action(
@@ -210,20 +217,6 @@ class _SalesStaff extends ConsumerWidget {
                 'Log call',
                 tintGreen,
                 () => context.push('/call-logs'),
-              ),
-              const SizedBox(width: 8),
-              action(
-                Icons.call_missed_outlined,
-                'Missed',
-                tintRed,
-                () => context.push('/call-logs?dir=missed&today=1'),
-              ),
-              const SizedBox(width: 8),
-              action(
-                Icons.today_rounded,
-                'My day',
-                tintAmber,
-                () => context.push('/my-day'),
               ),
             ],
           ),
@@ -257,14 +250,18 @@ class _SalesStaff extends ConsumerWidget {
           ),
         ),
         // Today at a glance — three cards per row
-        _StatGrid([
-          for (final c in dataOf(ref.watch(salesDashboardProvider)) ?? const <Map<String, dynamic>>[])
+        _StatGrid(detail: ref.watch(salesStatStyleProvider) == 'detail', [
+          for (final c
+              in dataOf(ref.watch(salesDashboardProvider)) ??
+                  const <Map<String, dynamic>>[])
             (
               '${c['title']}',
-              '${c['display']}',
-              '${c['caption']}',
+              _figure(c, ref.watch(salesStatStyleProvider) == 'detail'),
+              ref.watch(salesStatStyleProvider) == 'detail'
+                  ? '${c['caption']}'
+                  : '',
               _tintOf('${c['tint']}'),
-              () => context.goToRoute(MyLeadsFilters.byCard['${c['key']}'] != null ? '/my-leads?filter=${MyLeadsFilters.byCard['${c['key']}']}' : _routeOf(asMap(c['redirect']))),
+              () => context.goToRoute(_routeOf(asMap(c['redirect']))),
               wide: c['wide'] == true,
             ),
         ]),
@@ -363,6 +360,14 @@ class _RoundCount extends StatelessWidget {
 
 /// Stat tiles in the Teamzo mockup look: three per row, big number, bold label, small sub-line; `wide: true` spans two columns.
 /// The pastel colour a card asks for by name.
+/// The big figure of a stat card: just the main number, or "main / second" in the detailed style.
+String _figure(Map<String, dynamic> c, bool detail) {
+  final p = n(asMap(c['primary'])?['value']);
+  final q = n(asMap(c['secondary'])?['value']);
+  if (p == null) return '${c['display'] ?? '—'}';
+  return detail && q != null ? '$p/$q' : '$p';
+}
+
 Tint _tintOf(String name) => switch (name) {
   'peach' => tintPeach,
   'blue' => tintBlue,
@@ -375,12 +380,19 @@ Tint _tintOf(String name) => switch (name) {
 /// `{route: '/leads', query: {stage: 'new'}}` -> `/leads?stage=new`
 String _routeOf(Map<String, dynamic>? r) {
   final q = asMap(r?['query']) ?? const <String, dynamic>{};
-  return Uri(path: '${r?['route'] ?? '/leads'}', queryParameters: q.isEmpty ? null : {for (final e in q.entries) e.key: '${e.value}'}).toString();
+  return Uri(
+    path: '${r?['route'] ?? '/leads'}',
+    queryParameters:
+        q.isEmpty ? null : {for (final e in q.entries) e.key: '${e.value}'},
+  ).toString();
 }
 
 class _StatGrid extends StatelessWidget {
-  const _StatGrid(this.items);
+  const _StatGrid(this.items, {this.detail = false});
   final List<WsCard3> items;
+
+  /// false = just the number and the title; true = "number / number" with the description underneath.
+  final bool detail;
   @override
   Widget build(BuildContext context) {
     const gap = 8.0;
@@ -428,6 +440,7 @@ class _StatGrid extends StatelessWidget {
                         color: t.$4.$2,
                       ),
                     ),
+                    if (t.$3.isNotEmpty)
                     Text(
                       t.$3,
                       maxLines: 3,

@@ -10,8 +10,7 @@ import 'package:unichat_mobile_app/features/auth/data/models/user_model.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 
-/// Edit photo/name/phone via the existing `PUT /auth/profile` (email isn't editable there —
-/// it's tied to login identity, so it's shown read-only here rather than silently ignored).
+/// Edit photo / name / phone / email via `PUT /auth/profile`. The email is also the login, so changing it asks for the current password.
 class EditProfilePage extends ConsumerStatefulWidget {
   const EditProfilePage({super.key});
   @override
@@ -21,6 +20,7 @@ class EditProfilePage extends ConsumerStatefulWidget {
 class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
   XFile? _newAvatar;
   bool _busy = false;
   bool _initialised = false;
@@ -29,6 +29,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   void dispose() {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
+    _emailCtrl.dispose();
     _curCtrl.dispose();
     _newCtrl.dispose();
     _confCtrl.dispose();
@@ -40,6 +41,27 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     _initialised = true;
     _nameCtrl.text = user.name;
     _phoneCtrl.text = user.phone;
+    _emailCtrl.text = user.email ?? '';
+  }
+
+  /// The current password, asked when the email is being changed (null = cancelled).
+  Future<String?> _askPassword() {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm your password'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Your email is also how you sign in, so enter your current password to change it.', style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 10),
+          TextField(controller: c, obscureText: true, autofocus: true, decoration: const InputDecoration(labelText: 'Current password')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Confirm')),
+        ],
+      ),
+    ).whenComplete(c.dispose);
   }
 
   Future<void> _pickAvatar() async {
@@ -53,12 +75,21 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   Future<void> _save() async {
     final user = ref.read(authProvider).value;
     if (user == null) return;
+    final newEmail = _emailCtrl.text.trim().toLowerCase();
+    final emailChanged = newEmail.isNotEmpty && newEmail != (user.email ?? '').toLowerCase();
+    String? password;
+    if (emailChanged) {
+      password = await _askPassword();
+      if (password == null || password.isEmpty || !mounted) return;
+    }
     setState(() => _busy = true);
     try {
       final form = FormData.fromMap({
         '_method': 'PUT',
         'name': _nameCtrl.text.trim(),
         'phone': _phoneCtrl.text.trim(),
+        if (emailChanged) 'email': newEmail,
+        if (emailChanged) 'current_password': password,
         if (_newAvatar != null)
           'avatar': await MultipartFile.fromFile(
             _newAvatar!.path,
@@ -76,7 +107,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         id: user.id,
         name: userJson?['name'] as String? ?? _nameCtrl.text.trim(),
         phone: userJson?['phone'] as String? ?? _phoneCtrl.text.trim(),
-        email: user.email,
+        email: userJson?['email'] as String? ?? (emailChanged ? newEmail : user.email),
         avatar: userJson?['avatar'] as String? ?? user.avatar,
         role: user.role,
         companyId: user.companyId,
@@ -204,14 +235,15 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         ),
         const SizedBox(height: 6),
         TextField(
-          enabled: false,
-          controller: TextEditingController(text: user.email ?? '—'),
+          controller: _emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          autocorrect: false,
           decoration: const InputDecoration(),
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Email can\'t be changed here — contact your admin.',
+            'This is also your sign-in email. Changing it asks for your password.',
             style: TextStyle(fontSize: 11, color: context.mutedColor),
           ),
         ),

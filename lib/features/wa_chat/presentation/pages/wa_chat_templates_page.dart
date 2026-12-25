@@ -20,7 +20,7 @@ class WaChatTemplatesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('WA Templates')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _edit(context, ref, null),
         icon: const Icon(Icons.add_rounded),
         label: const Text('WA New template'),

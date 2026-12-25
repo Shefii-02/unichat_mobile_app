@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:unichat_mobile_app/core/nav/mobile_config_provider.dart';
@@ -6,6 +7,7 @@ import 'package:unichat_mobile_app/core/theme/mockup_palette.dart';
 import 'package:unichat_mobile_app/core/constants/api_constants.dart';
 import 'package:unichat_mobile_app/features/app_lock/app_lock_actions.dart';
 import 'package:unichat_mobile_app/features/app_lock/app_lock_provider.dart';
+import 'package:unichat_mobile_app/features/auth/data/models/user_model.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:unichat_mobile_app/features/modules/module_providers.dart';
@@ -58,72 +60,7 @@ class ProfilePage extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
-              Container(
-                width: double.infinity,
-                color: M.heroBg,
-                padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 36,
-                      backgroundColor: M.heroAvatarBg,
-                      backgroundImage:
-                          resolveStorageUrl(user?.avatar) != null
-                              ? NetworkImage(resolveStorageUrl(user!.avatar)!)
-                              : null,
-                      child:
-                          (user?.avatar == null || user!.avatar!.isEmpty)
-                              ? Text(
-                                initials,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 20,
-                                  color: M.heroAvatarText,
-                                ),
-                              )
-                              : null,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        _titleCase(user?.role ?? ''),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: M.heroMuted,
-                        ),
-                      ),
-                    ),
-                    if ((user?.companyName ?? '').isNotEmpty)
-                      Container(
-                        margin: const EdgeInsets.only(top: 10),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          user!.companyName!,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              _ProfileHeader(user: user, initials: initials),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                 child: Row(
@@ -395,6 +332,162 @@ class _MenuGroup extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The top of the Profile: who this is, at a glance. A ringed avatar (tap = edit profile), the full name, the role and company, then a
+/// clean card with the mobile number and the email (tap a row to copy it).
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.user, required this.initials});
+  final UserModel? user;
+  final String initials;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final avatarUrl = resolveStorageUrl(user?.avatar);
+    final name = (user?.name ?? '').trim();
+    final role = ProfilePage._titleCase(user?.role ?? '');
+    final company = (user?.companyName ?? '').trim();
+    final phone = (user?.phone ?? '').trim();
+    final email = (user?.email ?? '').trim();
+
+    return Column(children: [
+      // ── hero: avatar, name, role, company ──
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
+        decoration: const BoxDecoration(
+          color: M.heroBg,
+          // borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+        ),
+        child: Column(children: [
+          GestureDetector(
+            onTap: () => context.push('/edit-profile'),
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.9),
+                  boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 6))],
+                ),
+                child: CircleAvatar(
+                  radius: 42,
+                  backgroundColor: M.heroAvatarBg,
+                  backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+                  child: avatarUrl == null ? Text(initials, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 26, color: M.heroAvatarText)) : null,
+                ),
+              ),
+              Positioned(
+                right: -2,
+                bottom: 0,
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(color: M.heroRing, shape: BoxShape.circle, border: Border.all(color: M.heroBg, width: 2.5)),
+                  child: const Icon(Icons.edit_rounded, size: 14, color: Colors.white),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            name.isEmpty ? 'Your name' : name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white, height: 1.2),
+          ),
+          const SizedBox(height: 8),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
+            if (role.isNotEmpty)
+              _HeroChip(icon: Icons.verified_user_outlined, label: role, strong: true),
+            if (company.isNotEmpty) _HeroChip(icon: Icons.business_rounded, label: company),
+          ]),
+        ]),
+      ),
+      // ── contact card ──
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
+        ),
+        child: Column(children: [
+          _ContactRow(icon: Icons.phone_iphone_rounded, tint: const Color(0xFF16A34A), label: 'Mobile', value: phone),
+          Divider(height: 1, indent: 62, color: theme.dividerColor.withValues(alpha: 0.5)),
+          _ContactRow(icon: Icons.mail_outline_rounded, tint: const Color(0xFF2563EB), label: 'Email', value: email),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({required this.icon, required this.label, this.strong = false});
+  final IconData icon;
+  final String label;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: strong ? M.heroRing.withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 5),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white))),
+        ]),
+      );
+}
+
+/// One line of the contact card: a tinted icon, a small label, the value. Tap to copy; "Not added" when empty.
+class _ContactRow extends StatelessWidget {
+  const _ContactRow({required this.icon, required this.tint, required this.label, required this.value});
+  final IconData icon;
+  final Color tint;
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = value.isNotEmpty;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: !has
+          ? null
+          : () {
+              Clipboard.setData(ClipboardData(text: value));
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text('$label copied'), duration: const Duration(seconds: 1)));
+            },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), shape: BoxShape.circle),
+            child: Icon(icon, size: 19, color: tint),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: context.mutedColor)),
+              const SizedBox(height: 1),
+              Text(has ? value : 'Not added', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: has ? null : context.mutedColor)),
+            ]),
+          ),
+          if (has) Icon(Icons.copy_rounded, size: 17, color: context.mutedColor),
+        ]),
       ),
     );
   }

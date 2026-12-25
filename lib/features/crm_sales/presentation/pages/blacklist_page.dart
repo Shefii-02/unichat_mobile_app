@@ -14,7 +14,7 @@ class BlacklistPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Blacklist')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _addNumber(context, ref),
         icon: const Icon(Icons.block_rounded),
         label: const Text('Block number'),

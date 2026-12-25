@@ -5,7 +5,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:unichat_mobile_app/core/constants/app_colors.dart';
 import 'package:unichat_mobile_app/core/services/system_ui_controller.dart';
-import 'package:unichat_mobile_app/core/services/call_sync_service.dart';
 import 'package:unichat_mobile_app/core/storage/local_storage.dart';
 import 'package:unichat_mobile_app/core/theme/theme_provider.dart';
 import 'package:unichat_mobile_app/core/version/update_checker.dart';
@@ -261,45 +260,6 @@ class ThemeTile extends ConsumerWidget {
 /// hatch: default on, and a user hitting that overlap issue on their specific phone can turn
 /// it off here. Takes effect immediately, no restart needed.
 /// "Log my calls automatically" (Android): the phone's call history is read when the app opens and calls with my own leads are logged on them.
-class AutoCallLogTile extends StatefulWidget {
-  const AutoCallLogTile({super.key});
-  @override
-  State<AutoCallLogTile> createState() => _AutoCallLogTileState();
-}
-
-class _AutoCallLogTileState extends State<AutoCallLogTile> {
-  bool _on = CallSyncService.enabled;
-  bool _busy = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!CallSyncService.supported) return const SizedBox.shrink();   // iOS cannot read the call history
-    return SwitchListTile(
-      secondary: const Icon(Icons.phone_callback_rounded, color: AppColors.textSecondary, size: 22),
-      title: const Text('Log my calls automatically', style: TextStyle(fontSize: 14)),
-      subtitle: const Text(
-        'Calls you make or get from your own leads are logged on the lead (incoming, outgoing, missed, how long) when you open the app. '
-        'Other calls are never read or sent.',
-        style: TextStyle(fontSize: 11.5, color: AppColors.textLight),
-      ),
-      value: _on,
-      activeThumbColor: AppColors.primary,
-      onChanged: _busy ? null : (v) async {
-        setState(() => _busy = true);
-        final ok = await CallSyncService.instance.setEnabled(v);
-        if (!mounted) return;
-        setState(() { _on = ok; _busy = false; });
-        if (v && !ok) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Allow the Phone permission to log calls.')));
-        } else if (ok) {
-          final n = await CallSyncService.instance.sync();
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(n > 0 ? '$n call${n == 1 ? '' : 's'} logged on your leads.' : 'Automatic call logging is on.')));
-        }
-      },
-    );
-  }
-}
-
 class EdgeToEdgeTile extends StatefulWidget {
   const EdgeToEdgeTile({super.key});
   @override

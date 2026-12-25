@@ -108,7 +108,7 @@ class AttendanceStatusCard extends ConsumerWidget {
                   ],
                 ),
               ],
-              if (_lateReasonOpen(today, settings)) _LateReasonRow(minutes: (today!['late_minutes'] as num).toInt(), onSaved: () => ref.invalidate(hrAttendanceMeProvider))
+              if (_lateReasonOpen(today, settings)) _LateReasonRow(minutes: _asInt(today!['late_minutes']), onSaved: () => ref.invalidate(hrAttendanceMeProvider))
               else if (_lateReasonSaved(today)) Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: Text('Late reason: ${today!['late_note']}', style: TextStyle(fontSize: 11.5, color: context.mutedColor, fontStyle: FontStyle.italic)),
@@ -218,15 +218,19 @@ class AttendanceStat extends StatelessWidget {
 
 
 /// Late today, the company's late-reason setting is "optional" and nothing has been written yet → the reason is asked here, after clock-in.
+/// A whole number from whatever the server sent (a number, or the same number as text) — a bare `as num` cast here threw on a text value and
+/// took the whole Attendance screen down with it.
+int _asInt(Object? v) => v is num ? v.toInt() : (int.tryParse('${v ?? ''}') ?? 0);
+
 bool _lateReasonOpen(Map<String, dynamic>? today, Map<String, dynamic> settings) =>
     settings['late_note_mode'] == 'optional' &&
     today != null &&
     today['clock_in_at'] != null &&
-    ((today['late_minutes'] as num?) ?? 0) > 0 &&
+    _asInt(today['late_minutes']) > 0 &&
     today['clock_in_status'] == 'danger' &&
     '${today['late_note'] ?? ''}'.trim().isEmpty;
 
-bool _lateReasonSaved(Map<String, dynamic>? today) => today != null && '${today['late_note'] ?? ''}'.trim().isNotEmpty && ((today['late_minutes'] as num?) ?? 0) > 0;
+bool _lateReasonSaved(Map<String, dynamic>? today) => today != null && '${today['late_note'] ?? ''}'.trim().isNotEmpty && _asInt(today['late_minutes']) > 0;
 
 class _LateReasonRow extends StatefulWidget {
   const _LateReasonRow({required this.minutes, required this.onSaved});

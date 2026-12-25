@@ -150,7 +150,7 @@ class _ContactsPageState extends State<ContactsPage> {
     }
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: _createContact,
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text('New contact'),

@@ -1,7 +1,16 @@
 // The lead page's tabs — the same set as the web lead page: Contact & pipeline · Lead information · Chat · Referred by · Assigned staff ·
 // Category & labels · Campaigns (+ Installments, which lives in lead_installments.dart).
+import 'package:unichat_mobile_app/core/utils/dial.dart';
+import 'package:unichat_mobile_app/core/widgets/brand_icons.dart';
 import 'package:unichat_mobile_app/features/sales_tools/sales_tools.dart';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:unichat_mobile_app/features/chat_tools/chat_tools.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:unichat_mobile_app/features/leads/lead_stage.dart';
 import 'package:unichat_mobile_app/core/utils/message_label.dart';
@@ -93,31 +102,87 @@ Widget _kv(BuildContext context, String k, String v) => Padding(
     );
 
 /// Contact details + the four contact actions (call · IVR · WA Chat · WA shared inbox).
-class LeadContactCard extends StatelessWidget {
-  const LeadContactCard({super.key, required this.leadId, required this.lead});
+/// The customer's name / email / number the way the lead page shows it, for the edit sheet to start from.
+String _digitsOf(String v) => v.replaceAll(RegExp(r'\D'), '');
+
+/// Edit the customer (name, email, number) — the same fields as the web "Edit contact". The number starts as the one on file and is only
+/// sent when it was changed, so saving a new name never touches it. A WhatsApp privacy id is not a number, so that one starts empty.
+/// Returns true when it was saved. A number another contact already has comes back as the server's own message.
+Future<bool> editLeadContact(BuildContext context, Rec lead) async {
+  final c = lead['contact'] is Map ? (lead['contact'] as Map).cast<String, dynamic>() : <String, dynamic>{};
+  final id = c['id'];
+  if (id == null) return false;
+  final data = <String, dynamic>{};
+  return showFormSheet(
+    context,
+    title: 'Edit contact',
+    submitLabel: 'Save',
+    fields: (ctx) => contactEditFields(c, data),
+    onSubmit: () => ContactsApi.update(id, data: data),
+  );
+}
+
+/// The three contact fields, filled with what is on file; whatever is typed lands in [data] (the phone only when it differs from the saved one).
+List<Widget> contactEditFields(Map<String, dynamic> c, Map<String, dynamic> data) {
+  final real = c['phone_is_real'] != false;
+  final saved = real ? str(c['phone']) : '';
+  return [
+    FText(label: 'Name', initial: str(c['name'], ''), onSaved: (v) => data['name'] = v.trim().isEmpty ? null : v.trim()),
+    // '' not '—': an empty email must stay empty (the dash failed the server's email check)
+    FText(label: 'Email', initial: str(c['email'], ''), keyboardType: TextInputType.emailAddress, onSaved: (v) => data['email'] = v.trim().isEmpty ? null : v.trim()),
+    FText(
+      label: 'Phone',
+      initial: saved.isEmpty ? '' : '+${_digitsOf(saved)}',
+      hint: real ? null : 'e.g. 919876543210 (country code first)',
+      keyboardType: TextInputType.phone,
+      onSaved: (v) {
+        if (_digitsOf(v).isNotEmpty && _digitsOf(v) != _digitsOf(saved)) { data['phone'] = v; } else { data.remove('phone'); }
+      },
+    ),
+  ];
+}
+
+class LeadContactCard extends StatefulWidget {
+  const LeadContactCard({super.key, required this.leadId, required this.lead, this.onChanged});
   final int leadId;
   final Rec lead;
+  final VoidCallback? onChanged;   // the contact was edited — reload the lead
+
+  @override
+  State<LeadContactCard> createState() => _LeadContactCardState();
+}
+
+class _LeadContactCardState extends State<LeadContactCard> {
+  Map<String, dynamic> _on = const {};   // Leads Settings: which buttons show (a missing key = shown)
+
+  @override
+  void initState() {
+    super.initState();
+    LeadsApi.contactActions().then((m) { if (mounted) setState(() => _on = m); }).catchError((_) {});
+  }
+
+  bool _show(String k) => _on[k] != false;
 
   @override
   Widget build(BuildContext context) {
+    final leadId = widget.leadId, lead = widget.lead, onChanged = widget.onChanged;
     final c = lead['contact'] is Map ? (lead['contact'] as Map).cast<String, dynamic>() : <String, dynamic>{};
     final phone = str(c['phone']);
     final hidden = c['phone_is_real'] == false;   // a WhatsApp privacy id, not a dialable number
-    final digits = phone.replaceAll(RegExp(r'\D'), '');
 
-    Widget action(String label, IconData icon, VoidCallback? onTap, {Color? color}) => Expanded(
+    Widget action(String label, IconData icon, VoidCallback? onTap, {Color? color, Widget? image}) => Expanded(
           child: Padding(
             padding: const EdgeInsets.all(3),
             child: OutlinedButton.icon(
               onPressed: onTap,
-              icon: Icon(icon, size: 17, color: onTap == null ? null : color),
+              icon: image != null ? Opacity(opacity: onTap == null ? 0.4 : 1, child: SizedBox(width: 20, height: 20, child: image)) : Icon(icon, size: 17, color: onTap == null ? null : color),
               label: Text(label, style: const TextStyle(fontSize: 11.5), maxLines: 1, overflow: TextOverflow.ellipsis),
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10), side: BorderSide(color: onTap == null ? context.lineColor : (color ?? context.lineColor))),
             ),
           ),
         );
 
-    return _card(context, title: 'Contact details', children: [
+    return _card(context, title: 'Contact details', trailing: c['id'] == null ? null : TextButton(onPressed: () async { if (await editLeadContact(context, lead)) onChanged?.call(); }, child: const Text('Edit')), children: [
       _kv(context, 'Name', str(c['name'])),
       _kv(context, 'Phone', phone),
       _kv(context, 'Email', str(c['email'])),
@@ -130,18 +195,18 @@ class LeadContactCard extends StatelessWidget {
             decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(10)),
             child: const Text("WhatsApp is hiding this customer's real number, so calling and the shared inbox can't work yet. Chat with them in WA Chat.", style: TextStyle(fontSize: 12, color: Color(0xFF92400E))),
           ),
-        Row(children: [
-          action('Phone call', Icons.call_rounded, hidden ? null : () => launchUrl(Uri.parse('tel:+$digits'))   // only dials — logging the call is its own step (Log a call tab)
-, color: const Color(0xFF16A34A)),
-          action('IVR call', Icons.dialpad_rounded, null),
+        if (_show('phone_call') || _show('ivr_call')) Row(children: [
+          if (_show('phone_call')) action('Phone call', Icons.call_rounded, hidden ? null : () => launchUrl(Uri.parse(dialUrl(phone)))   // only dials — logging the call is its own step (Log a call tab)
+, color: const Color(0xFF16A34A), image: const CallBrandIcon(size: 20)),
+          if (_show('ivr_call')) action('IVR call', Icons.dialpad_rounded, null),
         ]),
-        Row(children: [
-          action('Quick message', Icons.bolt_rounded, hidden ? null : () => showQuickMessages(context, leadId: leadId, phone: phone, name: str(c['name'], phone)), color: const Color(0xFF25D366)),
-          action('Check in (visit)', Icons.place_rounded, () => checkInVisit(context, leadId), color: const Color(0xFFEA580C)),
+        if (_show('quick_message') || _show('check_in')) Row(children: [
+          if (_show('quick_message')) action('Quick message', Icons.bolt_rounded, hidden ? null : () => showQuickMessages(context, leadId: leadId, phone: phone, name: str(c['name'], phone)), color: const Color(0xFF25D366)),
+          if (_show('check_in')) action('Check in (visit)', Icons.place_rounded, () => checkInVisit(context, leadId), color: const Color(0xFFEA580C)),
         ]),
-        Row(children: [
-          action('WA Chat', Icons.chat_rounded, () => showLeadWaChat(context, leadId, str(c['name'], phone)), color: const Color(0xFF25D366)),
-          action('WA shared inbox', Icons.inbox_rounded, hidden ? null : () => openLeadInbox(context, c), color: const Color(0xFF2563EB)),
+        if (_show('wa_chat') || _show('wa_inbox')) Row(children: [
+          if (_show('wa_chat')) action('WA Chat', Icons.chat_rounded, () => showLeadWaChat(context, leadId, str(c['name'], phone)), color: const Color(0xFF25D366), image: const WhatsAppBrandIcon(size: 20)),
+          if (_show('wa_inbox')) action('WA shared inbox', Icons.inbox_rounded, hidden ? null : () => openLeadInbox(context, c), color: const Color(0xFF2563EB)),
         ]),
       ],
     ]);
@@ -190,9 +255,10 @@ Future<void> showLeadWaChat(BuildContext context, int leadId, String title) {
 }
 
 class _WaChatSheet extends StatefulWidget {
-  const _WaChatSheet({required this.leadId, required this.title});
+  const _WaChatSheet({super.key, required this.leadId, required this.title, this.embedded = false});
   final int leadId;
   final String title;
+  final bool embedded;   // inside the lead's Chat tab: fills the tab, no sheet header / close button
   @override
   State<_WaChatSheet> createState() => _WaChatSheetState();
 }
@@ -202,6 +268,10 @@ class _WaChatSheetState extends State<_WaChatSheet> {
   String? _error;
   bool _sending = false;
   final _text = TextEditingController();
+  Map<String, String>? _replyTo;                 // {id, who, text} — the message being answered
+  final Map<String, String> _reacts = {};        // WhatsApp message id → the emoji I reacted with (kept while the sheet is open)
+
+  static const _mediaTypes = {'image', 'sticker', 'video', 'audio', 'voice', 'ptt', 'document'};
 
   @override
   void initState() {
@@ -224,15 +294,100 @@ class _WaChatSheetState extends State<_WaChatSheet> {
     }
   }
 
+  String get _chatId => '${_d?['chat_id'] ?? ''}';
+  int get _sessionId => ((_d?['session'] as Map?)?['id'] as num?)?.toInt() ?? 0;
+
   Future<void> _send() async {
     final t = _text.text.trim();
     final d = _d;
     if (t.isEmpty || d == null || _sending) return;
     setState(() => _sending = true);
-    final ok = await runAction(context, () => LeadsApi.sendWaChat(widget.leadId, data: {'text': t, 'chat_id': d['chat_id'], 'session_id': (d['session'] as Map?)?['id']}));
+    final ok = await runAction(context, () => LeadsApi.sendWaChat(widget.leadId, data: {'text': t, 'chat_id': d['chat_id'], 'session_id': (d['session'] as Map?)?['id'], if (_replyTo != null) 'reply_to': _replyTo!['id']}));
     if (!mounted) return;
     setState(() => _sending = false);
-    if (ok) { _text.clear(); _load(); }
+    if (ok) { _text.clear(); setState(() => _replyTo = null); _load(); }
+  }
+
+  /// A photo / video / document (the typed text goes with it as its caption), or a recorded voice note.
+  Future<void> _sendFile(String path, String name, {bool voice = false}) async {
+    if (_sending || _d == null) return;
+    final caption = voice ? null : _text.text.trim();
+    setState(() => _sending = true);
+    final ok = await runAction(
+      context,
+      () => LeadsApi.sendWaChatMedia(widget.leadId, path: path, filename: name, chatId: _chatId, sessionId: _sessionId, voice: voice, replyTo: _replyTo?['id'], caption: caption),
+      success: voice ? 'Voice note sent' : 'File sent',
+    );
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (ok) { if (!voice) _text.clear(); setState(() => _replyTo = null); _load(); }
+  }
+
+  Future<void> _attach() async {
+    final kind = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_camera_rounded), title: const Text('Camera'), onTap: () => Navigator.pop(ctx, 'camera')),
+          ListTile(leading: const Icon(Icons.image_rounded), title: const Text('Photo / video from gallery'), onTap: () => Navigator.pop(ctx, 'gallery')),
+          ListTile(leading: const Icon(Icons.insert_drive_file_rounded), title: const Text('Document'), onTap: () => Navigator.pop(ctx, 'file')),
+        ]),
+      ),
+    );
+    if (kind == null) return;
+    String? path, name;
+    int? size;
+    if (kind == 'file') {
+      final r = await FilePicker.platform.pickFiles();
+      path = r?.files.single.path; name = r?.files.single.name; size = r?.files.single.size;
+    } else {
+      final x = kind == 'camera' ? await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 85) : await ImagePicker().pickMedia();
+      path = x?.path; name = x?.name; size = path == null ? null : await File(path).length();
+    }
+    if (path == null || !mounted) return;
+    if ((size ?? 0) > 16 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That file is larger than 16 MB, which WhatsApp does not accept.')));
+      return;
+    }
+    await _sendFile(path, name ?? 'file');
+  }
+
+  Future<void> _pickEmoji() async {
+    final e = await showEmojiPicker(context);
+    if (e != null) _text.text = _text.text + e;
+  }
+
+  /// Long-press: reply to the message, or react to it with an emoji.
+  Future<void> _onLongPress(Map m) async {
+    final id = '${m['wa_message_id'] ?? ''}';
+    if (id.isEmpty || _d == null) return;
+    final choice = await showMessageActions(context, current: _reacts[id]);
+    if (choice == null || !mounted) return;
+    if (choice.reply) {
+      setState(() => _replyTo = {'id': id, 'who': m['direction'] == 'outbound' ? 'yourself' : widget.title, 'text': _body(m)});
+      return;
+    }
+    final emoji = choice.emoji ?? '';
+    final ok = await runAction(context, () => LeadsApi.reactWaChat(widget.leadId, data: {'chat_id': _chatId, 'session_id': _sessionId, 'message_id': id, 'emoji': emoji}));
+    if (ok && mounted) setState(() { if (emoji.isEmpty) { _reacts.remove(id); } else { _reacts[id] = emoji; } });
+  }
+
+  /// The real file of a message the list left out (too large, or older than the gateway keeps inline): fetched on request, saved to a temp file.
+  Future<String> _fetchMedia(Map m) async {
+    try {
+      final r = await LeadsApi.waChatMedia(widget.leadId, queryParameters: {'chat_id': _chatId, 'session_id': _sessionId, 'message_id': '${m['wa_message_id']}'});
+      final media = (m['content'] is Map ? (m['content'] as Map)['media'] : null) as Map?;
+      final mime = (r.headers.value('content-type') ?? '${media?['mimetype'] ?? ''}');
+      final name = '${media?['filename'] ?? ''}';
+      final ext = name.contains('.') ? name.split('.').last : extForMime(mime);
+      return saveTempFile(r.data as List<int>, ext);
+    } on DioException catch (e) {
+      var msg = 'Could not load this file.';
+      final data = e.response?.data;
+      if (data is List<int>) { try { msg = '${jsonDecode(utf8.decode(data))['message'] ?? msg}'; } catch (_) {} }
+      throw Exception(msg);
+    }
   }
 
   /// The words, or what kind of message it was — never "[unknown]".
@@ -244,22 +399,59 @@ class _WaChatSheetState extends State<_WaChatSheet> {
     return label.isEmpty ? '' : label;
   }
 
+  Widget _bubble(Map m) {
+    final out = m['direction'] == 'outbound';
+    final type = '${m['type'] ?? 'text'}'.toLowerCase();
+    final c = m['content'];
+    final media = c is Map && c['media'] is Map ? c['media'] as Map : (_mediaTypes.contains(type) ? const {} : null);
+    final text = c is Map ? '${c['body'] ?? c['text'] ?? c['caption'] ?? ''}' : '${c ?? ''}';
+    final id = '${m['wa_message_id'] ?? ''}';
+    final mine = _reacts[id];
+    final color = Theme.of(context).colorScheme.onSurface;
+    final canAct = id.isNotEmpty && !const {'revoked', 'masked', 'reaction', 'system'}.contains(type);
+    return Align(
+      alignment: out ? Alignment.centerRight : Alignment.centerLeft,
+      child: GestureDetector(
+        onLongPress: canAct ? () => _onLongPress(m) : null,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Container(
+            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+            margin: EdgeInsets.only(top: 3, bottom: mine == null ? 3 : 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: out ? const Color(0xFFD9FDD3) : Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.lineColor)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (media != null) LazyChatMedia(type: type, media: media, textColor: color, loader: id.isEmpty ? null : () => _fetchMedia(m)),
+              if (media != null && text.isNotEmpty) const SizedBox(height: 6),
+              if (media == null || text.isNotEmpty) Text(media == null ? _body(m) : text),
+              Text(when(m['created_at']), style: TextStyle(fontSize: 10, color: context.mutedColor)),
+            ]),
+          ),
+          if (mine != null) Positioned(bottom: 0, right: out ? 8 : null, left: out ? null : 8, child: ReactionBadge(mine)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = _d;
     final msgs = ((d?['messages'] as List?) ?? const []).whereType<Map>().toList();
     final available = d?['available'] == true;
+    final hasText = _text.text.trim().isNotEmpty;
+    final emb = widget.embedded;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: emb ? 0 : MediaQuery.of(context).viewInsets.bottom),
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.85,
+        height: emb ? double.infinity : MediaQuery.of(context).size.height * 0.85,
         child: Column(children: [
-          ListTile(
-            title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text(str((d?['session'] as Map?)?['name'], 'WhatsApp Chat')),
-            trailing: IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
-          ),
-          const Divider(height: 1),
+          if (!emb) ...[
+            ListTile(
+              title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(str((d?['session'] as Map?)?['name'], 'WhatsApp Chat')),
+              trailing: IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
+            ),
+            const Divider(height: 1),
+          ],
           Expanded(
             child: _error != null
                 ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 10), OutlinedButton.icon(onPressed: () { setState(() => _error = null); _load(); }, icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('Try again'))])))
@@ -267,33 +459,26 @@ class _WaChatSheetState extends State<_WaChatSheet> {
                     ? const Center(child: CircularProgressIndicator())
                     : !available
                         ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('No WhatsApp Chat conversation for this customer yet.', style: TextStyle(color: context.mutedColor))))
-                        : ListView(
-                            padding: const EdgeInsets.all(12),
-                            children: [
-                              for (final m in msgs)
-                                Align(
-                                  alignment: m['direction'] == 'outbound' ? Alignment.centerRight : Alignment.centerLeft,
-                                  child: Container(
-                                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-                                    margin: const EdgeInsets.symmetric(vertical: 3),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(color: m['direction'] == 'outbound' ? const Color(0xFFD9FDD3) : Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.lineColor)),
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_body(m)), Text(when(m['created_at']), style: TextStyle(fontSize: 10, color: context.mutedColor))]),
-                                  ),
-                                ),
-                            ],
-                          ),
+                        : ListView(padding: const EdgeInsets.all(12), children: [for (final m in msgs) _bubble(m)]),
           ),
           if (available)
             SafeArea(
               top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
-                child: Row(children: [
-                  Expanded(child: TextField(controller: _text, minLines: 1, maxLines: 4, decoration: const InputDecoration(isDense: true, hintText: 'Type a message…'))),
-                  IconButton(onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded)),
-                ]),
-              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (_replyTo != null) ChatReplyBar(who: _replyTo!['who'] ?? '', text: _replyTo!['text'] ?? '', onCancel: () => setState(() => _replyTo = null)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 8, 8),
+                  child: Row(children: [
+                    IconButton(tooltip: 'Emoji', onPressed: _sending ? null : _pickEmoji, icon: const Icon(Icons.emoji_emotions_outlined)),
+                    IconButton(tooltip: 'Attach a photo, video or file', onPressed: _sending ? null : _attach, icon: const Icon(Icons.attach_file_rounded)),
+                    Expanded(child: TextField(controller: _text, minLines: 1, maxLines: 4, onChanged: (_) => setState(() {}), decoration: const InputDecoration(isDense: true, hintText: 'Type a message…'))),
+                    if (hasText)
+                      IconButton(onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded))
+                    else
+                      VoiceRecordButton(busy: _sending, onRecorded: (p) => _sendFile(p, 'voice-note.m4a', voice: true)),
+                  ]),
+                ),
+              ]),
             ),
         ]),
       ),
@@ -346,15 +531,23 @@ class LeadPipelineCard extends StatelessWidget {
 
 /// Lead information: the facts about the lead, read-only (Edit opens the form).
 class LeadInfoTab extends StatelessWidget {
-  const LeadInfoTab({super.key, required this.lead, required this.onEdit});
+  const LeadInfoTab({super.key, required this.lead, required this.onEdit, this.onContactChanged});
   final Rec lead;
   final VoidCallback onEdit;
+  final VoidCallback? onContactChanged;
   @override
   Widget build(BuildContext context) {
     final cats = (lead['categories'] as List?)?.map((e) => '$e').toList() ?? [if (str(lead['category']).isNotEmpty) str(lead['category'])];
     final staff = lead['assigned_to'] is Map ? str((lead['assigned_to'] as Map)['name']) : str((lead['staff'] as Map?)?['name']);
     final listing = lead['listing'] is Map ? str((lead['listing'] as Map)['title']) : '';
+    final contact = lead['contact'] is Map ? (lead['contact'] as Map).cast<String, dynamic>() : <String, dynamic>{};
     return ListView(padding: const EdgeInsets.all(16), children: [
+      if (contact['id'] != null)
+        _card(context, title: 'Contact information', trailing: TextButton(onPressed: () async { if (await editLeadContact(context, lead)) onContactChanged?.call(); }, child: const Text('Edit')), children: [
+          _kv(context, 'Name', str(contact['name'])),
+          _kv(context, 'Phone', str(contact['phone'])),
+          _kv(context, 'Email', str(contact['email'])),
+        ]),
       _card(context, title: 'Lead information', trailing: TextButton(onPressed: onEdit, child: const Text('Edit')), children: [
         _kv(context, 'Source', str(lead['source_label'] ?? lead['source'])),
         _kv(context, 'Origin', str(lead['origin_label'])),
@@ -370,27 +563,86 @@ class LeadInfoTab extends StatelessWidget {
   }
 }
 
-/// Chat: the WA Chat thread and the WA Cloud shared-inbox chats of this customer.
-class LeadChatTab extends StatelessWidget {
+/// Chat: opens by itself on the channel the lead came from — WA Cloud leads load their shared-inbox thread, everything else the WA Chat
+/// thread — with the reply box right there. The switch above lets staff look at the other channel too.
+class LeadChatTab extends StatefulWidget {
   const LeadChatTab({super.key, required this.leadId, required this.lead});
   final int leadId;
   final Rec lead;
   @override
+  State<LeadChatTab> createState() => _LeadChatTabState();
+}
+
+class _LeadChatTabState extends State<LeadChatTab> with AutomaticKeepAliveClientMixin {
+  late String _channel = str(widget.lead['source']).contains('cloud') ? 'cloud' : 'chat';
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
   Widget build(BuildContext context) {
-    final c = lead['contact'] is Map ? (lead['contact'] as Map).cast<String, dynamic>() : <String, dynamic>{};
+    super.build(context);
+    final c = widget.lead['contact'] is Map ? (widget.lead['contact'] as Map).cast<String, dynamic>() : <String, dynamic>{};
     final hidden = c['phone_is_real'] == false;
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      _card(context, title: '💬 WA Chat', children: [
-        Text('Chat with ${str(c['name'], 'this customer')} on the WhatsApp Chat session. Messages are sent through the chat gateway.', style: TextStyle(color: context.mutedColor, fontSize: 12.5)),
-        const SizedBox(height: 10),
-        FilledButton.icon(onPressed: () => showLeadWaChat(context, leadId, str(c['name'], str(c['phone']))), icon: const Icon(Icons.chat_rounded, size: 18), label: const Text('Open WA Chat')),
-      ]),
-      _card(context, title: '📥 WA shared inbox', children: [
-        Text(hidden ? "Needs the customer's real number — WhatsApp is hiding it." : 'The shared WA Cloud inbox. Free text inside 24 hours of their last message; an approved template after that.', style: TextStyle(color: context.mutedColor, fontSize: 12.5)),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(onPressed: hidden ? null : () => openLeadInbox(context, c), icon: const Icon(Icons.inbox_rounded, size: 18), label: const Text('Open shared inbox')),
-      ]),
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [ButtonSegment(value: 'chat', label: Text('WA Chat')), ButtonSegment(value: 'cloud', label: Text('WA Cloud'))],
+            selected: {_channel},
+            onSelectionChanged: (v) => setState(() => _channel = v.first),
+          ),
+        ),
+      ),
+      Expanded(
+        child: _channel == 'chat'
+            ? _WaChatSheet(key: ValueKey('chat-${widget.leadId}'), leadId: widget.leadId, title: str(c['name'], str(c['phone'])), embedded: true)
+            : hidden
+                ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text("Needs the customer's real number — WhatsApp is hiding it. Use WA Chat.", textAlign: TextAlign.center, style: TextStyle(color: context.mutedColor))))
+                : _CloudInline(key: ValueKey('cloud-${widget.leadId}'), contact: c),
+      ),
     ]);
+  }
+}
+
+/// The customer's WA Cloud thread inside the Chat tab (free text in the 24-hour window, template after that — the thread page handles it).
+class _CloudInline extends StatefulWidget {
+  const _CloudInline({super.key, required this.contact});
+  final Map<String, dynamic> contact;
+  @override
+  State<_CloudInline> createState() => _CloudInlineState();
+}
+
+class _CloudInlineState extends State<_CloudInline> {
+  Rec? _conv;
+  String? _error;
+  bool _loading = true;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await ContactsApi.conversations(widget.contact['id'] ?? 0, queryParameters: {'phone': '${widget.contact['phone'] ?? ''}'});
+      final convs = ((r.data as Map)['conversations'] as List? ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+      if (mounted) setState(() { _conv = convs.isEmpty ? null : convs.first; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = apiErrorMessage(e); _loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)));
+    if (_conv == null) {
+      return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('No WA Cloud chat with this customer yet. Start one from the WA Cloud inbox with a template.', textAlign: TextAlign.center, style: TextStyle(color: context.mutedColor))));
+    }
+    return WaCloudThreadPage(conversation: _conv!);
   }
 }
 
@@ -705,6 +957,7 @@ class _LeadCategoryTabState extends State<LeadCategoryTab> {
           if (_allLabels.isEmpty) Text('No labels yet.', style: TextStyle(color: context.mutedColor, fontSize: 12.5)),
         ]),
       ]),
+      if (_contactId != null) _WaLabelsCard(contactId: _contactId!),
     ]);
   }
 
@@ -828,6 +1081,133 @@ class _LeadCampaignsTabState extends State<LeadCampaignsTab> {
           ),
         if (d['note'] != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${d['note']}', style: TextStyle(fontSize: 11, color: context.mutedColor))),
       ]),
+    ]);
+  }
+}
+
+
+/// The contact's WhatsApp labels — the coloured tags of the WhatsApp Business number — one block per WA Chat number it has a chat on. Ticking one
+/// changes it on WhatsApp itself (through the chat gateway), so the phone and Teamzo agree. Teamzo's contact labels and the lead categories
+/// above are separate things.
+class _WaLabelsCard extends StatefulWidget {
+  const _WaLabelsCard({required this.contactId});
+  final int contactId;
+  @override
+  State<_WaLabelsCard> createState() => _WaLabelsCardState();
+}
+
+class _WaLabelsCardState extends State<_WaLabelsCard> {
+  List<Map<String, dynamic>>? _blocks;
+  String _msg = '';
+  int? _busy;   // the session being saved
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await ContactsApi.waLabels(widget.contactId);
+      if (!mounted) return;
+      setState(() {
+        _blocks = ((r['sessions'] as List?) ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+        _msg = r['available'] == false ? str(r['message']) : '';
+      });
+    } catch (e) {
+      if (mounted) setState(() { _blocks = []; _msg = apiErrorMessage(e); });
+    }
+  }
+
+  Future<void> _save(Map<String, dynamic> b, List<String> ids, {List<String> newNames = const []}) async {
+    final sid = ((b['session'] as Map)['id'] as num).toInt();
+    setState(() => _busy = sid);
+    try {
+      final r = await ContactsApi.setWaLabels(widget.contactId, sessionId: sid, labelIds: ids, newNames: newNames);
+      if (!mounted) return;
+      setState(() {
+        b['applied'] = [for (final x in (r['applied'] as List? ?? ids)) '$x'];
+        if (r['labels'] is List) b['labels'] = (r['labels'] as List).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Future<void> _newLabel(Map<String, dynamic> b) async {
+    final c = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New WhatsApp label'),
+        content: TextField(controller: c, autofocus: true, maxLength: 100, decoration: const InputDecoration(hintText: 'Label name')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Add')),
+        ],
+      ),
+    );
+    c.dispose();
+    if (name != null && name.isNotEmpty) await _save(b, [for (final x in (b['applied'] as List)) '$x'], newNames: [name]);
+  }
+
+  Color _col(Map l) {
+    final h = '${l['color'] ?? ''}'.replaceAll('#', '');
+    final v = h.length == 6 ? int.tryParse('FF$h', radix: 16) : null;
+    return v == null ? Colors.grey.shade600 : Color(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final blocks = _blocks;
+    return _card(context, title: 'WhatsApp labels', trailing: const WhatsAppBrandIcon(size: 22), children: [
+      Text("Tags on this customer's chat inside WhatsApp, per number. Tap to add or remove — it changes on WhatsApp too.", style: TextStyle(fontSize: 11.5, color: context.mutedColor)),
+      const SizedBox(height: 10),
+      if (blocks == null)
+        const Center(child: Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))))
+      else if (_msg.isNotEmpty)
+        Text(_msg, style: TextStyle(color: context.mutedColor, fontSize: 12.5))
+      else if (blocks.isEmpty)
+        Text('This customer has no chat on any of your WhatsApp Chat numbers yet.', style: TextStyle(color: context.mutedColor, fontSize: 12.5))
+      else
+        for (final b in blocks)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: context.lineColor)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(str((b['session'] as Map)['name']), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+              const SizedBox(height: 6),
+              if (b['error'] != null)
+                Text('${b['error']}', style: const TextStyle(color: Colors.red, fontSize: 12))
+              else
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final l in ((b['labels'] as List?) ?? const []).whereType<Map>())
+                    () {
+                      final id = '${l['id']}';
+                      final applied = [for (final x in (b['applied'] as List? ?? const [])) '$x'];
+                      final on = applied.contains(id);
+                      final col = _col(l);
+                      final busy = _busy == ((b['session'] as Map)['id'] as num).toInt();
+                      return FilterChip(
+                        label: Text('${on ? '✓ ' : ''}${str(l['name'])}', style: TextStyle(fontSize: 12, color: on ? Colors.white : col, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+                        selected: on,
+                        showCheckmark: false,
+                        selectedColor: col,
+                        backgroundColor: Colors.transparent,
+                        side: BorderSide(color: col),
+                        visualDensity: VisualDensity.compact,
+                        onSelected: busy ? null : (_) => _save(b, on ? applied.where((x) => x != id).toList() : [...applied, id]),
+                      );
+                    }(),
+                  ActionChip(label: const Text('+ New label', style: TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact, onPressed: _busy != null ? null : () => _newLabel(b)),
+                ]),
+            ]),
+          ),
     ]);
   }
 }

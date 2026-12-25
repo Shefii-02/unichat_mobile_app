@@ -13,7 +13,7 @@ class HrSalesPage extends ConsumerWidget {
     final summaryAsync = ref.watch(hrSalesSummaryProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Sales')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _recordSale(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Record sale'),

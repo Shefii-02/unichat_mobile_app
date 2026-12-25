@@ -1,3 +1,4 @@
+import 'package:unichat_mobile_app/core/utils/dial.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +18,6 @@ final salesTeamProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
 // Teamzo Sales Team design tokens (Home · Team view): indigo header, teal actions, soft tints with a dark number and a mid-tone label.
 const _indigo = Color(0xFF231F5C);
 const _teal = Color(0xFF2F7D73);
-const _ink = Color(0xFF16151F);
 const _grey = Color(0xFF5B5A6B);
 
 /// (background, label / button colour, number colour)
@@ -65,9 +65,6 @@ class SalesTeamPanel extends ConsumerWidget {
     void go(String kind) => context.push('/sales-team/$kind');
     Future<void> autoAssign() => _autoAssign(context, ref, null);
     void missed() => context.push('/call-logs?dir=missed&today=1');
-    void soon(String what) => ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$what is on the web dashboard for now.')),
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,123 +225,145 @@ class SalesTeamPanel extends ConsumerWidget {
                   ),
                 const SizedBox(height: 14),
               ],
-              _Group('LEAD POOL', [
-                _Card(
-                  _lav,
-                  'Total leads',
-                  fmtNum(pool['total']),
-                  'all stages',
-                  () => go('leads'),
-                ),
-                _Card(
-                  _blue,
-                  'Assigned',
-                  fmtNum(pool['assigned']),
-                  'to ${fmtNum(pool['assigned_people'])} people',
-                  () => go('leads'),
-                ),
-                _Card(
-                  _sand,
-                  'No owner',
-                  fmtNum(pool['no_owner']),
-                  'open and lost, nobody owns',
-                  () => go('no_owner'),
-                ),
-                _Card(
-                  _rose,
-                  'Unassigned',
-                  fmtNum(pool['unassigned']),
-                  'need an owner',
-                  () => go('unassigned'),
-                  btn: 'Assign',
-                  onBtn: () => go('unassigned'),
-                ),
-                _Card(
-                  _peach,
-                  'Pending',
-                  fmtNum(pool['pending']),
-                  'not contacted yet',
-                  () => go('pending'),
-                  btn: 'Auto-assign',
-                  onBtn: autoAssign,
-                ),
-                _Card(
-                  _sand,
-                  'Overdue',
-                  fmtNum(pool['overdue']),
-                  'follow-ups past due',
-                  () => go('overdue'),
-                  btn: 'Reassign',
-                  onBtn: () => go('overdue'),
-                ),
-                _Card(
-                  _rose,
-                  'Absent staff',
-                  fmtNum(pool['absent_staff_leads']),
-                  'leads with staff not in · ${fmtNum(pool['absent_followups'])} follow-ups at risk',
-                  () => go('absent_leads'),
-                  btn: 'Reassign',
-                  onBtn: () => go('absent_leads'),
-                ),
-              ]),
+              _Group(
+                'LEAD POOL',
+                [
+                  _Card(
+                    _lav,
+                    'Total leads',
+                    fmtNum(pool['total']),
+                    'all stages',
+                    () => go('leads'),
+                  ),
+                  _Card(
+                    _blue,
+                    'Assigned',
+                    fmtNum(pool['assigned']),
+                    'to ${fmtNum(pool['assigned_people'])} people',
+                    () => go('leads'),
+                  ),
+                  _Card(
+                    _sand,
+                    'No owner',
+                    fmtNum(pool['no_owner']),
+                    'open and lost, nobody owns',
+                    () => go('no_owner'),
+                  ),
+                  _Card(
+                    _rose,
+                    'Unassigned',
+                    fmtNum(pool['unassigned']),
+                    'need an owner',
+                    () => go('unassigned'),
+                    btn: 'Assign',
+                    onBtn: () => go('unassigned'),
+                  ),
+                  _Card(
+                    _peach,
+                    'Pending',
+                    fmtNum(pool['pending']),
+                    'not contacted yet',
+                    () => go('pending'),
+                    btn: 'Auto-assign',
+                    onBtn: autoAssign,
+                  ),
+                  _Card(
+                    _sand,
+                    'Overdue',
+                    fmtNum(pool['overdue']),
+                    'follow-ups past due',
+                    () => go('overdue'),
+                    btn: 'Reassign',
+                    onBtn: () => go('overdue'),
+                  ),
+                  _Card(
+                    _rose,
+                    'Absent staff',
+                    fmtNum(pool['absent_staff_leads']),
+                    'leads with staff not in · ${fmtNum(pool['absent_followups'])} follow-ups at risk',
+                    () => go('absent_leads'),
+                    btn: 'Reassign',
+                    onBtn: () => go('absent_leads'),
+                  ),
+                ],
+                rows: const [2, 3, 2],
+              ),
               const SizedBox(height: 14),
-              _Group('TODAY', [
-                _Card(
-                  _blue,
+              _RoundGroup('TODAY', [
+                _Round(
+                  Icons.alarm_on_rounded,
                   'Follow-ups',
                   fmtNum(fu['total']),
-                  '${fmtNum(fu['done'])} done · ${fmtNum(fu['left'])} left',
+                  _blue,
                   () => go('followups'),
-                  btn: 'Open list',
-                  onBtn: () => go('followups'),
                 ),
-                _Card(
-                  _lav,
+                _Round(
+                  Icons.bolt_rounded,
                   'Activities',
                   fmtNum(today['activities']),
-                  'leads called, messaged or noted',
+                  _lav,
                   () => go('activity'),
                 ),
-                _Card(
-                  _rose,
+                _Round(
+                  Icons.phone_missed_rounded,
                   'Missed',
                   fmtNum(today['missed']),
-                  'calls not answered',
+                  _rose,
                   missed,
-                  btn: 'Call back',
-                  onBtn: missed,
                 ),
-                _Card(
-                  _green,
+                _Round(
+                  Icons.emoji_events_rounded,
                   'Converted',
                   fmtNum(conv['count']),
-                  '${fmtMoney(conv['value'])} won today',
+                  _green,
                   () => go('converted'),
+                  badgeColor: const Color(0xFF1F9D6B),
                 ),
-                _Card(
-                  _sand,
-                  'Lost today',
+                _Round(
+                  Icons.thumb_down_alt_rounded,
+                  'Lost',
                   fmtNum(today['lost']),
-                  'with reason',
+                  _sand,
                   () => go('lost'),
                 ),
-                _Card(
-                  _peach,
+                _Round(
+                  Icons.person_add_alt_1_rounded,
                   'New leads',
                   fmtNum(nw['today']),
-                  '${fmtNum(nw['yesterday'])} yesterday',
+                  _peach,
                   () => go('new'),
                 ),
-              ]),
-              if (((asMap(d['inbox']) ?? {})['channels'] as List?)
-                      ?.isNotEmpty ??
-                  false) ...[
+              ], oneLine: true),
+              if ((((asMap(d['inbox']) ?? {})['channels'] as List?)
+                          ?.whereType<Map>()
+                          .toList() ??
+                      const <Map>[])
+                  .isNotEmpty) ...[
                 const SizedBox(height: 14),
-                _Group('INBOX · UNREAD', [
+                _RoundGroup('INBOX \u00b7 UNREAD', [
                   for (final c
-                      in ((asMap(d['inbox']) ?? {})['channels'] as List)
-                          .whereType<Map>())
-                    _Card(
+                      in ((asMap(d['inbox']) ?? {})['channels'] as List?)
+                              ?.whereType<Map>()
+                              .toList() ??
+                          const <Map>[])
+                    _Round(
+                      const {
+                            'wa_chat': Icons.chat_rounded,
+                            'wa_cloud': Icons.cloud_done_rounded,
+                            'instagram': Icons.camera_alt_rounded,
+                            'messenger': Icons.messenger_rounded,
+                            'widget': Icons.web_rounded,
+                          }['${c['key']}'] ??
+                          Icons.inbox_rounded,
+                      const {
+                            'wa_chat': 'WA Chat',
+                            'wa_cloud': 'WA Cloud',
+                            'instagram': 'Instagram',
+                            'messenger': 'Messenger',
+                            'widget': 'Web widget',
+                          }['${c['key']}'] ??
+                          '${c['label']}',
+                      c['available'] == false ? '!' : fmtNum(c['unread']),
                       const {
                             'wa_chat': _green,
                             'wa_cloud': _green,
@@ -353,115 +372,67 @@ class SalesTeamPanel extends ConsumerWidget {
                             'widget': _lav,
                           }['${c['key']}'] ??
                           _lav,
-                      '${c['label']}',
-                      c['available'] == false ? '\u2014' : fmtNum(c['unread']),
-                      c['available'] == false
-                          ? 'could not load'
-                          : (c['unit'] == 'conversations'
-                              ? 'chats waiting for staff'
-                              : '${fmtNum(c['chats'])} chats with unread'),
                       () => openChannel(context, ref, '${c['key']}'),
+                      hideZero: true,
+                      badgeColor:
+                          c['available'] == false
+                              ? const Color(0xFF8A8A99)
+                              : const Color(0xFFEF4444),
                     ),
                 ]),
               ],
               const SizedBox(height: 14),
-              _Group('OVERALL', [
-                _Card(
-                  _sand,
+              _RoundGroup('OVERALL', [
+                _Round(
+                  Icons.cancel_rounded,
                   'Total lost',
                   fmtNum(overall['lost']),
-                  'all time',
+                  _sand,
                   () => go('lost'),
-                  btn: 'Review',
-                  onBtn: () => context.goToRoute('/leads?stage=lost'),
                 ),
-                _Card(
-                  _green,
+                _Round(
+                  Icons.emoji_events_rounded,
                   'Total won',
                   fmtNum(won['count']),
-                  '${fmtMoney(won['value'])} revenue',
+                  _green,
                   () => go('converted'),
+                  badgeColor: const Color(0xFF1F9D6B),
                 ),
-                _Card(
-                  _lav,
+                _Round(
+                  Icons.trending_up_rounded,
                   'Conversion',
                   '${fmtNum(overall['conversion'])}%',
-                  'won ÷ all leads',
+                  _lav,
                   () => context.goToRoute('/target'),
+                  badgeColor: const Color(0xFF5B4FC9),
                 ),
               ]),
               const SizedBox(height: 14),
               const _Label('TEAM ACTIONS'),
               const SizedBox(height: 8),
+              // row 1: fix what is wrong right now
               Row(
                 children: [
-                  _Action(
-                    Icons.person_add_alt_outlined,
-                    'Assign',
-                    const Color(0xFFEEEDFB),
-                    const Color(0xFF3F37A8),
-                    () => go('unassigned'),
-                  ),
+                  _Action(Icons.person_add_alt_outlined, 'Assign', const Color(0xFFEEEDFB), const Color(0xFF3F37A8), () => go('unassigned')),
                   const SizedBox(width: 6),
-                  _Action(
-                    Icons.autorenew_rounded,
-                    'Auto-assign',
-                    const Color(0xFFE6F0FB),
-                    const Color(0xFF1D4E89),
-                    autoAssign,
-                  ),
+                  _Action(Icons.autorenew_rounded, 'Auto-assign', const Color(0xFFE6F0FB), const Color(0xFF1D4E89), autoAssign),
                   const SizedBox(width: 6),
-                  _Action(
-                    Icons.swap_horiz_rounded,
-                    'Reassign',
-                    const Color(0xFFFBE9E6),
-                    const Color(0xFF8C2A1E),
-                    () => go('overdue'),
-                  ),
+                  _Action(Icons.person_off_outlined, 'Absent leads', const Color(0xFFFBE9E6), const Color(0xFF8C2A1E), () => go('absent_leads')), // open leads of people who have not clocked in: hand them to someone who is in
                   const SizedBox(width: 6),
-                  _Action(
-                    Icons.schedule_rounded,
-                    'Follow-ups',
-                    const Color(0xFFFFF4E5),
-                    const Color(0xFF93370D),
-                    () => go('followups'),
-                  ),
+                  _Action(Icons.alarm_off_rounded, 'Missed', const Color(0xFFFBEDE7), const Color(0xFF8A3B1E), () => go('overdue')), // follow-ups that are past due
                 ],
               ),
               const SizedBox(height: 6),
+              // row 2: watch the team and talk to it
               Row(
                 children: [
-                  _Action(
-                    Icons.calendar_today_outlined,
-                    'Team day',
-                    const Color(0xFFE5F4EE),
-                    const Color(0xFF1F6B4A),
-                    () => context.push('/team-day'),
-                  ),
+                  _Action(Icons.schedule_rounded, 'Follow-ups', const Color(0xFFFFF4E5), const Color(0xFF93370D), () => go('followups')),
                   const SizedBox(width: 6),
-                  _Action(
-                    Icons.emoji_events_outlined,
-                    'Ranking',
-                    const Color(0xFFFBF1DE),
-                    const Color(0xFF7A4B12),
-                    () => context.goToRoute('/target'),
-                  ),
+                  _Action(Icons.calendar_today_outlined, 'Team day', const Color(0xFFE5F4EE), const Color(0xFF1F6B4A), () => context.push('/team-day')),
                   const SizedBox(width: 6),
-                  _Action(
-                    Icons.chat_bubble_outline_rounded,
-                    'Message team',
-                    const Color(0xFFEEEDFB),
-                    const Color(0xFF3F37A8),
-                    () => context.push('/team-chat/new-group'),
-                  ),
+                  _Action(Icons.emoji_events_outlined, 'Ranking', const Color(0xFFFBF1DE), const Color(0xFF7A4B12), () => context.goToRoute('/target')),
                   const SizedBox(width: 6),
-                  _Action(
-                    Icons.file_download_outlined,
-                    'Export',
-                    const Color(0xFFF1F2F6),
-                    _ink,
-                    () => soon('Export'),
-                  ),
+                  _Action(Icons.chat_bubble_outline_rounded, 'Message team', const Color(0xFFEEEDFB), const Color(0xFF3F37A8), () => context.push('/team-chat/new-group')),
                 ],
               ),
               const SizedBox(height: 14),
@@ -469,18 +440,18 @@ class SalesTeamPanel extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
-                children: const [
+                children: [
                   Text(
                     'Team members',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: _ink,
+                      color: context.inkColor,
                     ),
                   ),
                   Text(
                     'calls · follow-ups · won',
-                    style: TextStyle(fontSize: 11, color: _grey),
+                    style: TextStyle(fontSize: 11, color: context.mutedColor),
                   ),
                 ],
               ),
@@ -544,16 +515,16 @@ Future<void> _autoAssign(
 }
 
 class _Label extends StatelessWidget {
-  const _Label(this.text, {this.color = _grey});
+  const _Label(this.text, {this.color});
   final String text;
-  final Color color;
+  final Color? color;
   @override
   Widget build(BuildContext context) => Text(
     text,
     style: TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w700,
-      color: color,
+      color: color ?? context.mutedColor,
       letterSpacing: 0.5,
     ),
   );
@@ -652,99 +623,232 @@ class _Card {
 }
 
 class _Group extends StatelessWidget {
-  const _Group(this.title, this.cards);
+  const _Group(this.title, this.cards, {this.rows});
   final String title;
   final List<_Card> cards;
+
+  /// Cards per line, e.g. `[2, 3, 2]` = two cards, then three, then two, each line sharing the full width. Null = three per line.
+  final List<int>? rows;
+
+  static const _gap = 8.0;
+
+  Widget _tile(_Card c, {double? width}) => Container(
+    width: width,
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: c.tone.$1,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: c.onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  c.value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                    color: c.tone.$3,
+                  ),
+                ),
+              ),
+              Text(
+                c.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: c.tone.$2,
+                ),
+              ),
+              Text(
+                c.sub,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: c.tone.$2),
+              ),
+            ],
+          ),
+        ),
+        if (c.btn != null)
+          GestureDetector(
+            onTap: c.onBtn,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              margin: const EdgeInsets.only(top: 6),
+              height: 28,
+              width: double.infinity,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.tone.$2,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                c.btn!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// The cards cut into lines of the sizes in [rows]; any left over go on a last line.
+  List<List<_Card>> _lines() {
+    final out = <List<_Card>>[];
+    var i = 0;
+    for (final n in rows!) {
+      if (i >= cards.length) break;
+      out.add(cards.sublist(i, (i + n).clamp(0, cards.length)));
+      i += n;
+    }
+    if (i < cards.length) out.add(cards.sublist(i));
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
-    const gap = 8.0;
-    final w = (MediaQuery.of(context).size.width - 32 - gap * 2) / 3;
+    final w = (MediaQuery.of(context).size.width - 32 - _gap * 2) / 3;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Label(title),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final c in cards)
-              Container(
-                width: w,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: c.tone.$1,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        if (rows == null)
+          Wrap(
+            spacing: _gap,
+            runSpacing: _gap,
+            children: [for (final c in cards) _tile(c, width: w)],
+          )
+        else
+          for (final line in _lines())
+            Padding(
+              padding: const EdgeInsets.only(bottom: _gap),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    InkWell(
-                      onTap: c.onTap,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              c.value,
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                                color: c.tone.$3,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            c.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: c.tone.$2,
-                            ),
-                          ),
-                          Text(
-                            c.sub,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11, color: c.tone.$2),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (c.btn != null)
-                      GestureDetector(
-                        onTap: c.onBtn,
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          margin: const EdgeInsets.only(top: 6),
-                          height: 28,
-                          width: double.infinity,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: c.tone.$2,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            c.btn!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
+                    for (var i = 0; i < line.length; i++) ...[
+                      if (i > 0) const SizedBox(width: _gap),
+                      Expanded(child: _tile(line[i])),
+                    ],
                   ],
                 ),
               ),
-          ],
+            ),
+      ],
+    );
+  }
+}
+
+/// One round icon of a [_RoundGroup]: its figure is the circle at the top right.
+class _Round {
+  const _Round(
+    this.icon,
+    this.label,
+    this.value,
+    this.tone,
+    this.onTap, {
+    this.badgeColor = const Color(0xFFEF4444),
+    this.hideZero = false,
+  });
+  final IconData icon;
+  final String label, value;
+  final _Tone tone;
+  final VoidCallback onTap;
+  final Color badgeColor;
+  final bool hideZero;
+}
+
+/// A titled white card of round icons, five to a line (the figure sits in a circle at the icon's top right; tap to open the list).
+class _RoundGroup extends StatelessWidget {
+  const _RoundGroup(this.title, this.items, {this.oneLine = false});
+  final String title;
+  final List<_Round> items;
+
+  /// true = every icon on a single line: five show at once and the rest are a swipe away (never wraps to a second line).
+  final bool oneLine;
+  static const perLine = 5;
+
+  Widget _icon(_Round r) {
+    final zero =
+        r.hideZero && (num.tryParse(r.value.replaceAll(',', '')) ?? 1) == 0;
+    return WsRoundCount(
+      icon: r.icon,
+      label: r.label,
+      badge: zero ? null : r.value,
+      badgeColor: r.badgeColor,
+      tint: r.tone,
+      onTap: r.onTap,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cell =
+        (MediaQuery.of(context).size.width - 32 - 8) /
+        perLine; // the card is the screen less 16 gutters and 4 padding each side: five fill it
+    final lines = [
+      for (var i = 0; i < items.length; i += perLine)
+        items.sublist(i, (i + perLine).clamp(0, items.length)),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Label(title),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 10),
+          decoration: BoxDecoration(
+            color: context.cardSurface,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child:
+              oneLine
+                  ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final r in items)
+                          SizedBox(width: cell, child: Center(child: _icon(r))),
+                      ],
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (final line in lines)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < perLine; i++)
+                                Expanded(
+                                  child:
+                                      i >= line.length
+                                          ? const SizedBox()
+                                          : Center(child: _icon(line[i])),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
         ),
       ],
     );
@@ -823,7 +927,7 @@ class _Member extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: Colors.white,
+        color: context.cardSurface,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -880,17 +984,17 @@ class _Member extends StatelessWidget {
                         name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: _ink,
+                          color: context.inkColor,
                         ),
                       ),
                       Text(
                         '${fmtNum(m['calls'])} calls · ${fmtNum(done)}/${fmtNum(done + due)} · ${(n(m['won']) ?? 0) > 0 ? '${fmtNum(m['won'])} won' : '—'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: _grey),
+                        style: TextStyle(fontSize: 11, color: context.mutedColor),
                       ),
                     ],
                   ),
@@ -1045,7 +1149,7 @@ class _SalesTeamListPageState extends ConsumerState<SalesTeamListPage> {
                 : <int>[])
             : _sel.toList();
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5F8),
+      backgroundColor: context.pageGround,
       appBar: AppBar(
         backgroundColor: color,
         foregroundColor: Colors.white,
@@ -1096,7 +1200,7 @@ class _SalesTeamListPageState extends ConsumerState<SalesTeamListPage> {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.cardSurface,
                     border: Border(top: BorderSide(color: context.lineColor)),
                   ),
                   child: Row(
@@ -1147,7 +1251,7 @@ class _SalesTeamListPageState extends ConsumerState<SalesTeamListPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardSurface,
         borderRadius: BorderRadius.circular(12),
         border: Border(
           left: BorderSide(color: sel ? _teal : color, width: 4),
@@ -1211,7 +1315,7 @@ class _SalesTeamListPageState extends ConsumerState<SalesTeamListPage> {
               if (phone.isNotEmpty) ...[
                 IconButton(
                   tooltip: 'Call',
-                  onPressed: () => _launch('tel:$phone'),
+                  onPressed: () => _launch(dialUrl(phone)),
                   icon: const Icon(Icons.call_outlined, color: _teal),
                 ),
                 IconButton(

@@ -76,14 +76,14 @@ class TargetPage extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(20, 10, 18, 22),
                     child: Column(
                       children: [
-                        const Align(
+                        Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
                             'Target',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                              color: theme.colorScheme.onSurface,
                             ),
                           ),
                         ),
@@ -98,8 +98,8 @@ class TargetPage extends ConsumerWidget {
                                 value:
                                     pct != null ? (pct / 100).clamp(0, 1) : 0,
                                 strokeWidth: 10,
-                                backgroundColor: Colors.white.withValues(
-                                  alpha: 0.15,
+                                backgroundColor: theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.10,
                                 ),
                                 valueColor: const AlwaysStoppedAnimation(
                                   M.heroRing,
@@ -112,17 +112,17 @@ class TargetPage extends ConsumerWidget {
                                     pct != null
                                         ? '${pct.toStringAsFixed(0)}%'
                                         : '—',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 22,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.white,
+                                      color: theme.colorScheme.onSurface,
                                     ),
                                   ),
-                                  const Text(
+                                  Text(
                                     'achieved',
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: M.heroMuted,
+                                      color: context.mutedColor,
                                     ),
                                   ),
                                 ],
@@ -133,9 +133,9 @@ class TargetPage extends ConsumerWidget {
                         const SizedBox(height: 12),
                         Text(
                           '₹${compact(d['achieved'])} of ₹${compact(d['target'])} · ${_monthNames[month.month]}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: M.heroMuted,
+                            color: context.mutedColor,
                           ),
                         ),
                       ],

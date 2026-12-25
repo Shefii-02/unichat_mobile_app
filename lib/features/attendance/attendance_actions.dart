@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:unichat_mobile_app/features/attendance/attendance_location.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:unichat_mobile_app/core/network/api.dart';
 import 'package:unichat_mobile_app/core/theme/app_theme.dart';
@@ -28,7 +29,8 @@ bool selfieRequiredFor(Map<String, dynamic> settings, String action) {
 /// The company-wide `geofence_mandatory` switch alone is not enough — it used to block work-from-home and non-GPS
 /// colleagues with "Location required". An older server without `geo_required` falls back to the old switch.
 bool geoRequiredFor(Map<String, dynamic> settings) {
-  if (settings.containsKey('geo_required')) return settings['geo_required'] == true;
+  if (settings.containsKey('geo_required'))
+    return settings['geo_required'] == true;
   return settings['geofence_mandatory'] == true;
 }
 
@@ -59,7 +61,13 @@ PunchAsk punchAsk(Map<String, dynamic> check) {
 
 /// One choice in the "which break?" list.
 class BreakChoice {
-  const BreakChoice({required this.id, required this.name, this.maxMinutes, this.dailyLimit, this.usedToday = 0});
+  const BreakChoice({
+    required this.id,
+    required this.name,
+    this.maxMinutes,
+    this.dailyLimit,
+    this.usedToday = 0,
+  });
   final int id;
   final String name;
   final int? maxMinutes;
@@ -72,7 +80,8 @@ class BreakChoice {
   String get detail {
     final parts = <String>[
       if (maxMinutes != null) 'up to $maxMinutes min',
-      if (dailyLimit != null) '${(dailyLimit! - usedToday).clamp(0, dailyLimit!)} of $dailyLimit left today',
+      if (dailyLimit != null)
+        '${(dailyLimit! - usedToday).clamp(0, dailyLimit!)} of $dailyLimit left today',
     ];
     return parts.join(' · ');
   }
@@ -80,9 +89,15 @@ class BreakChoice {
 
 /// The break types the company defined (`break_types` in `/hr/attendance/me`) with how often each was used today.
 List<BreakChoice> breakChoices(Map<String, dynamic> me) {
-  final types = me['break_types'] is List ? (me['break_types'] as List).whereType<Map>() : const <Map>[];
+  final types =
+      me['break_types'] is List
+          ? (me['break_types'] as List).whereType<Map>()
+          : const <Map>[];
   final today = me['today'] is Map ? me['today'] as Map : const {};
-  final breaks = today['breaks'] is List ? (today['breaks'] as List).whereType<Map>().toList() : const <Map>[];
+  final breaks =
+      today['breaks'] is List
+          ? (today['breaks'] as List).whereType<Map>().toList()
+          : const <Map>[];
   int? asInt(Object? v) => v == null ? null : int.tryParse('$v');
   return [
     for (final t in types)
@@ -92,7 +107,10 @@ List<BreakChoice> breakChoices(Map<String, dynamic> me) {
           name: '${t['name'] ?? 'Break'}',
           maxMinutes: asInt(t['max_minutes']),
           dailyLimit: asInt(t['daily_limit']),
-          usedToday: breaks.where((b) => asInt(b['break_type_id']) == asInt(t['id'])).length,
+          usedToday:
+              breaks
+                  .where((b) => asInt(b['break_type_id']) == asInt(t['id']))
+                  .length,
         ),
   ];
 }
@@ -105,7 +123,9 @@ Future<XFile?> Function(BuildContext context)? selfieCaptureOverride;
 Future<Position?> Function(Duration limit)? positionOverride;
 
 Future<Position?> _locate(Duration limit) =>
-    positionOverride != null ? positionOverride!(limit) : _bestEffortPosition(limit: limit);
+    positionOverride != null
+        ? positionOverride!(limit)
+        : _bestEffortPosition(limit: limit);
 
 /// How long the punch waits for the server's latest settings before using the ones already on screen.
 const settingsReadLimit = Duration(seconds: 6);
@@ -181,29 +201,42 @@ Future<bool> attendanceAction(
   XFile? selfie;
   if (selfieRequiredFor(settings, action)) {
     if (!context.mounted) return false;
-    final captured = selfieCaptureOverride != null
-        ? await selfieCaptureOverride!(context)
-        : await showDialog<XFile>(
-            context: context,
-            useRootNavigator: true,
-            barrierDismissible: false,
-            builder: (_) => const SelfieCapturePage(),
-          );
+    final captured =
+        selfieCaptureOverride != null
+            ? await selfieCaptureOverride!(context)
+            : await showDialog<XFile>(
+              context: context,
+              useRootNavigator: true,
+              barrierDismissible: false,
+              builder: (_) => const SelfieCapturePage(),
+            );
     if (captured == null) return false;
     selfie = captured;
   }
+
+  position =
+      takeCameraScreenFix(); // the camera screen already read it while the photo was being taken
+  if (position != null && context.mounted)
+    punchToast(
+      context,
+      'Location captured · ${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)}',
+    );
 
   // 2) LOCATION — only now, with the photo already taken, check where the person is. When the company enforces the office radius for
   // them the location is mandatory: if it cannot be read they can try again (the photo is kept) or cancel.
   if (geoRequired) {
     while (position == null) {
       if (!context.mounted) return false;
-      final locating = BlurLoadingOverlay.show(context, message: 'Checking your location…');
+      final locating = BlurLoadingOverlay.show(
+        context,
+        message: 'Checking your location…',
+      );
       position = await _locate(const Duration(seconds: 12));
       locating.hide();
       if (position != null) break;
       if (!context.mounted) return false;
-      if (!await _locationRequiredDialog(context)) return false;   // false = cancel / opened settings
+      if (!await _locationRequiredDialog(context))
+        return false; // false = cancel / opened settings
     }
   }
 
@@ -219,11 +252,17 @@ Future<bool> attendanceAction(
 
   Map<String, dynamic> check = const {};
   try {
-    check = Map<String, dynamic>.from(await Api.post('/hr/attendance/precheck', data: {
-      'action': action,
-      if (position != null) 'lat': position.latitude,
-      if (position != null) 'lng': position.longitude,
-    }).timeout(precheckLimit) as Map);
+    check = Map<String, dynamic>.from(
+      await Api.post(
+            '/hr/attendance/precheck',
+            data: {
+              'action': action,
+              if (position != null) 'lat': position.latitude,
+              if (position != null) 'lng': position.longitude,
+            },
+          ).timeout(precheckLimit)
+          as Map,
+    );
   } catch (_) {
     // Precheck is best-effort — the real submit's own validation (handled
     // below) still enforces the same rules if this call fails.
@@ -235,6 +274,9 @@ Future<bool> attendanceAction(
   final noteNeeded = check['note_required'] == true;
   // company setting "Late clock-in reason = Optional": ask, but the person may skip
   const noteOptional = false;
+  if (ask == PunchAsk.nothing && check.isNotEmpty && context.mounted) {
+    punchToast(context, 'Location and time verified ✓');
+  }
 
   // One modal for everything the punch still has to ask — the radius alert and/or the reason. When there is nothing to ask (on
   // time, inside the radius, or the late-reason setting is off) there is NO sheet and no empty note box: it submits straight away.
@@ -246,13 +288,16 @@ Future<bool> attendanceAction(
       isDismissible: false,
       enableDrag: false,
       useRootNavigator: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _PunchReviewSheet(
-        action: action,
-        selfie: selfie,
-        check: check,
-        hasPosition: position != null,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
+      builder:
+          (_) => _PunchReviewSheet(
+            action: action,
+            selfie: selfie,
+            check: check,
+            hasPosition: position != null,
+          ),
     );
     if (text == null) return false;
     if (text.isNotEmpty) {
@@ -264,7 +309,10 @@ Future<bool> attendanceAction(
   while (true) {
     final form = FormData.fromMap({
       if (selfie != null)
-        'selfie': await MultipartFile.fromFile(selfie.path, filename: selfie.name),
+        'selfie': await MultipartFile.fromFile(
+          selfie.path,
+          filename: selfie.name,
+        ),
       if (position != null) 'lat': position.latitude,
       if (position != null) 'lng': position.longitude,
       if (note != null) 'note': note,
@@ -294,7 +342,9 @@ Future<bool> attendanceAction(
       }
 
       final radiusErrors = errors is Map ? errors['radius_reason'] : null;
-      if (radiusReason == null && radiusErrors is List && radiusErrors.isNotEmpty) {
+      if (radiusReason == null &&
+          radiusErrors is List &&
+          radiusErrors.isNotEmpty) {
         if (!context.mounted) return false;
         final reason = await _askReason(context, '${radiusErrors.first}');
         if (reason == null) return false;
@@ -302,22 +352,78 @@ Future<bool> attendanceAction(
         continue;
       }
 
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
-      }
+      if (!context.mounted) return false;
+      punchToast(context, apiErrorMessage(e), ok: false);
+      if (await _retryDialog(context, apiErrorMessage(e))) continue;
       return false;
     } catch (e) {
       submitting.hide();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
-      }
+      if (!context.mounted) return false;
+      punchToast(context, apiErrorMessage(e), ok: false);
+      if (await _retryDialog(context, apiErrorMessage(e))) continue;
       return false;
     }
   }
+}
+
+/// A short message that shows for a few seconds and goes away by itself: green tick for a passed check, red for a failed one.
+void punchToast(BuildContext context, String message, {bool ok = true}) {
+  final m = ScaffoldMessenger.maybeOf(context);
+  if (m == null) return;
+  m
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: ok ? 2 : 4),
+        backgroundColor: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+        content: Row(
+          children: [
+            Icon(
+              ok ? Icons.check_circle_rounded : Icons.error_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+}
+
+/// The punch was refused or could not be sent: say why and let the person try again (the photo and location are kept).
+Future<bool> _retryDialog(BuildContext context, String message) async {
+  final retry = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder:
+        (_) => AlertDialog(
+          title: const Text('Attendance not marked'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('punch-retry'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+  );
+  return retry ?? false;
 }
 
 /// "Which break?" — the company's break types with their time and daily limits; a type used up for today is greyed out.
@@ -326,30 +432,39 @@ Future<int?> _pickBreakType(BuildContext context, List<BreakChoice> choices) {
     context: context,
     useRootNavigator: true,
     showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Which break?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
+    builder:
+        (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Which break?',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              for (final c in choices)
+                ListTile(
+                  key: ValueKey('break-type-${c.id}'),
+                  enabled: !c.exhausted,
+                  leading: const Icon(Icons.free_breakfast_rounded),
+                  title: Text(c.name),
+                  subtitle:
+                      c.detail.isEmpty
+                          ? null
+                          : Text(
+                            c.exhausted ? 'Daily limit reached' : c.detail,
+                          ),
+                  onTap: c.exhausted ? null : () => Navigator.pop(ctx, c.id),
+                ),
+              const SizedBox(height: 8),
+            ],
           ),
-          for (final c in choices)
-            ListTile(
-              key: ValueKey('break-type-${c.id}'),
-              enabled: !c.exhausted,
-              leading: const Icon(Icons.free_breakfast_rounded),
-              title: Text(c.name),
-              subtitle: c.detail.isEmpty ? null : Text(c.exhausted ? 'Daily limit reached' : c.detail),
-              onTap: c.exhausted ? null : () => Navigator.pop(ctx, c.id),
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    ),
+        ),
   );
 }
 
@@ -359,52 +474,38 @@ Future<bool> _locationRequiredDialog(BuildContext context) async {
     context: context,
     useRootNavigator: true,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Location required'),
-      content: const Text(
-        'Your company requires your location for attendance. Turn on location '
-        'services and allow location access for this app, then try again. Your photo is kept.',
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        TextButton(
-          onPressed: () async {
-            await Geolocator.openLocationSettings();   // the person comes back and presses "Try again"
-          },
-          child: const Text('Open settings'),
+    builder:
+        (ctx) => AlertDialog(
+          title: const Text('Location required'),
+          content: const Text(
+            'Your company requires your location for attendance. Turn on location '
+            'services and allow location access for this app, then try again. Your photo is kept.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () async {
+                await Geolocator.openLocationSettings(); // the person comes back and presses "Try again"
+              },
+              child: const Text('Open settings'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Try again'),
+            ),
+          ],
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Try again'),
-        ),
-      ],
-    ),
   );
   return retry ?? false;
 }
 
-Future<Position?> _bestEffortPosition({Duration limit = const Duration(seconds: 12)}) async {
-  try {
-    if (!await Geolocator.isLocationServiceEnabled()) return null;
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      return null;
-    }
-    return await Geolocator.getCurrentPosition(
-      locationSettings: LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: limit,
-      ),
-    );
-  } catch (_) {
-    return null;
-  }
-}
+Future<Position?> _bestEffortPosition({
+  Duration limit = const Duration(seconds: 12),
+}) => bestEffortPosition(limit: limit);
 
 /// A day can have several clock-in/out sessions, so a slip is recoverable —
 /// this just makes sure the clock-out is intentional.
@@ -412,17 +513,24 @@ Future<bool> _confirmClockOut(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Clock out?'),
-      content: const Text(
-        'This ends your current session. If you clocked out by mistake, or '
-        'start another shift later, just clock in again to open a new session.',
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit')),
-      ],
-    ),
+    builder:
+        (ctx) => AlertDialog(
+          title: const Text('Clock out?'),
+          content: const Text(
+            'This ends your current session. If you clocked out by mistake, or '
+            'start another shift later, just clock in again to open a new session.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
   );
   return ok ?? false;
 }
@@ -432,43 +540,43 @@ Future<String?> _askReason(BuildContext context, String message) {
   return showDialog<String>(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Reason needed'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(message, style: TextStyle(color: ctx.mutedColor)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: 'e.g. Traffic delay',
-              border: OutlineInputBorder(),
-            ),
+    builder:
+        (ctx) => AlertDialog(
+          title: const Text('Reason needed'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message, style: TextStyle(color: ctx.mutedColor)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Traffic delay',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancel'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final v = controller.text.trim();
+                if (v.isEmpty) return;
+                Navigator.pop(ctx, v);
+              },
+              child: const Text('Submit'),
+            ),
+          ],
         ),
-        FilledButton(
-          onPressed: () {
-            final v = controller.text.trim();
-            if (v.isEmpty) return;
-            Navigator.pop(ctx, v);
-          },
-          child: const Text('Submit'),
-        ),
-      ],
-    ),
   );
 }
-
 
 /// Minutes as hours:minutes - 687 -> "11:27", 45 -> "0:45", 60 -> "1:00".
 String formatDelay(int minutes) {
@@ -481,8 +589,12 @@ String formatDelay(int minutes) {
 String? delayLabel(Map<String, dynamic> check, {String action = 'clock_in'}) {
   final mins = (check['late_minutes'] as num?)?.toInt() ?? 0;
   if (mins <= 0) return null;
-  final kind = check['delay_kind'] ??
-      (action == 'clock_in' && (check['note_required'] == true || check['note_optional'] == true) ? 'late' : null);
+  final kind =
+      check['delay_kind'] ??
+      (action == 'clock_in' &&
+              (check['note_required'] == true || check['note_optional'] == true)
+          ? 'late'
+          : null);
   final suffix = switch (kind) {
     'late' => 'late',
     'early_leave' => 'before time',
@@ -494,8 +606,10 @@ String? delayLabel(Map<String, dynamic> check, {String action = 'clock_in'}) {
 }
 
 /// Server messages say "687 min late" - show every "N min" inside them as hours:minutes ("11:27 min").
-String humanizeMinutes(String s) =>
-    s.replaceAllMapped(RegExp(r'\b(\d+) min\b'), (m) => '${formatDelay(int.parse(m[1]!))} min');
+String humanizeMinutes(String s) => s.replaceAllMapped(
+  RegExp(r'\b(\d+) min\b'),
+  (m) => '${formatDelay(int.parse(m[1]!))} min',
+);
 
 /// Bottom sheet shown after the selfie/GPS/precheck steps — ONLY when the punch still has something to ask (see [punchAsk]): the
 /// radius alert when the person is outside the office, and/or the reason field (required, or optional when the company allows
@@ -542,35 +656,66 @@ class _PunchReviewSheetState extends State<_PunchReviewSheet> {
 
     return Padding(
       // generous bottom room: 28 of its own + the phone's gesture bar / notch, and the keyboard when it is open
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 28 + MediaQuery.of(context).viewPadding.bottom + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        28 +
+            MediaQuery.of(context).viewPadding.bottom +
+            MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_titles[widget.action] ?? 'Confirm',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            Text(
+              _titles[widget.action] ?? 'Confirm',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 12),
             if (delayLabel(c, action: widget.action) case final delay?) ...[
               Container(
                 key: const ValueKey('delay-badge'),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.orange.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.schedule_rounded, size: 18, color: Colors.orange.shade800),
-                  const SizedBox(width: 6),
-                  Text(delay, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.orange.shade800)),
-                ]),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 18,
+                      color: Colors.orange.shade800,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      delay,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.orange.shade800,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
             ],
             if (widget.selfie != null)
               Center(
                 child: ClipOval(
-                  child: Image.file(File(widget.selfie!.path), width: 110, height: 110, fit: BoxFit.cover),
+                  child: Image.file(
+                    File(widget.selfie!.path),
+                    width: 110,
+                    height: 110,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
             // Geo alert: only when the person is outside the radius (or no location) — never shown for someone who is in range.
@@ -582,17 +727,26 @@ class _PunchReviewSheetState extends State<_PunchReviewSheet> {
                 decoration: BoxDecoration(
                   color: AppPalette.danger.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppPalette.danger.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: AppPalette.danger.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.location_off_rounded, size: 18, color: AppPalette.danger),
+                    const Icon(
+                      Icons.location_off_rounded,
+                      size: 18,
+                      color: AppPalette.danger,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         '${humanizeMinutes('${c['radius_message'] ?? 'You are outside the office radius.'}')} Add a reason to continue.',
-                        style: const TextStyle(fontSize: 13, color: AppPalette.danger),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppPalette.danger,
+                        ),
                       ),
                     ),
                   ],
@@ -601,9 +755,13 @@ class _PunchReviewSheetState extends State<_PunchReviewSheet> {
             ],
             if (noteNeeded) ...[
               const SizedBox(height: 10),
-              Text(humanizeMinutes('${c['note_message'] ?? 'A reason is required.'}'),
-                  key: const ValueKey('note-message'),
-                  style: TextStyle(fontSize: 13, color: AppPalette.danger)),
+              Text(
+                humanizeMinutes(
+                  '${c['note_message'] ?? 'A reason is required.'}',
+                ),
+                key: const ValueKey('note-message'),
+                style: TextStyle(fontSize: 13, color: AppPalette.danger),
+              ),
             ],
             const SizedBox(height: 12),
             TextField(
@@ -611,12 +769,16 @@ class _PunchReviewSheetState extends State<_PunchReviewSheet> {
               controller: _controller,
               maxLines: 2,
               decoration: InputDecoration(
-                labelText: required ? 'Reason (required)' : 'Reason for being late (optional)',
+                labelText:
+                    required
+                        ? 'Reason (required)'
+                        : 'Reason for being late (optional)',
                 hintText: 'e.g. Traffic delay',
                 border: const OutlineInputBorder(),
-                errorText: _submitted && required && _controller.text.trim().isEmpty
-                    ? 'Please enter a reason'
-                    : null,
+                errorText:
+                    _submitted && required && _controller.text.trim().isEmpty
+                        ? 'Please enter a reason'
+                        : null,
               ),
               onChanged: (_) => setState(() {}),
             ),

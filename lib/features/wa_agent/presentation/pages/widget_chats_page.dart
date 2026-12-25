@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:unichat_mobile_app/core/network/dio_client.dart';
 import 'package:unichat_mobile_app/core/permissions/permission_guard.dart';
 import 'package:unichat_mobile_app/core/socket/socket_service.dart';
+import 'package:unichat_mobile_app/features/chat_channels/wa_style.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 
 const _tabs = [('all', 'All'), ('unread', 'Unread'), ('read', 'Read'), ('closed', 'Closed')];
@@ -50,6 +51,9 @@ class _WidgetChatsPageState extends State<WidgetChatsPage> with SingleTickerProv
   int _handling = 0;
   int _limit = 5;
   String _q = '';
+  final _searchCtl = TextEditingController();
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  String _sort = 'new'; // new · old · name · unread — the order of the chats (and of the visitors' groups)
   String? _openKey;
   Timer? _debounce;
   Timer? _pushDebounce;
@@ -81,6 +85,7 @@ class _WidgetChatsPageState extends State<WidgetChatsPage> with SingleTickerProv
     _connSub?.cancel();
     _pushDebounce?.cancel();
     _debounce?.cancel();
+    _searchCtl.dispose();
     _tc.dispose();
     super.dispose();
   }
@@ -140,7 +145,21 @@ class _WidgetChatsPageState extends State<WidgetChatsPage> with SingleTickerProv
       final key = phone.isNotEmpty ? phone : (name.isNotEmpty ? 'n:$name' : 'id:${r['id']}');
       (m[key] ??= []).add(r);
     }
-    return m.values.toList();
+    final groups = m.values.toList();
+    DateTime t(Rec r) => DateTime.tryParse('${r['last_message_at'] ?? ''}') ?? DateTime.fromMillisecondsSinceEpoch(0);
+    bool waiting(List<Rec> g) => g.any((r) => r['live_status'] == 'waiting' || r['case_status'] == 'unread');
+    switch (_sort) {
+      case 'old':
+        groups.sort((a, b) => t(a.first).compareTo(t(b.first)));
+      case 'name':
+        groups.sort((a, b) => '${a.first['visitor_name'] ?? ''}'.toLowerCase().compareTo('${b.first['visitor_name'] ?? ''}'.toLowerCase()));
+      case 'unread':
+        groups.sort((a, b) {
+          final c = (waiting(b) ? 1 : 0).compareTo(waiting(a) ? 1 : 0);
+          return c != 0 ? c : t(b.first).compareTo(t(a.first));
+        });
+    }
+    return groups;
   }
 
   String _groupKey(Rec r) {
@@ -201,57 +220,64 @@ class _WidgetChatsPageState extends State<WidgetChatsPage> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    final filters = (_mine ? 1 : 0) + (_sort != 'new' ? 1 : 0);
     return Scaffold(
+      key: _scaffoldKey,
       appBar: AppBar(
-        title: Text('Website Chats  $_handling/$_limit'),
+        title: Text('Website Chats  $_handling/$_limit', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF6366F1))),
         actions: [
+          IconButton(
+            tooltip: 'Filter and sort',
+            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+            icon: Badge(isLabelVisible: filters > 0, label: Text('$filters'), child: const Icon(Icons.tune_rounded)),
+          ),
           IconButton(
             tooltip: _muted ? 'Alerts muted — tap to turn on' : 'Mute new-chat alerts',
             icon: Icon(_muted ? Icons.notifications_off_rounded : Icons.notifications_active_rounded),
             onPressed: _toggleMute,
           ),
         ],
-        bottom: TabBar(controller: _tc, tabs: [
-          for (final t in _tabs) Tab(text: _counts[t.$1]! > 0 ? '${t.$2} (${_counts[t.$1]})' : t.$2),
-        ]),
+      ),
+      endDrawer: _WidgetFilterDrawer(
+        mine: _mine,
+        sort: _sort,
+        allCount: _scopeCounts['all'] ?? 0,
+        mineCount: _scopeCounts['mine'] ?? 0,
+        onApply: (mine, sort) {
+          setState(() { _mine = mine; _sort = sort; _loading = true; _rows = []; });
+          _load();
+        },
       ),
       body: _forbidden
           ? const Center(child: Padding(padding: EdgeInsets.all(32), child: Text("You don't have access to website live chats. Ask an admin for the “Handle Website Live Chats” permission.", textAlign: TextAlign.center)))
-          : _loading
-          ? const Center(child: CircularProgressIndicator())
           : Column(children: [
-              // All chats / Assigned to me (the open one is underlined)
-              Row(children: [
-                for (final (label, mine, n) in [('All chats', false, _scopeCounts['all']), ('Assigned to me', true, _scopeCounts['mine'])])
-                  Expanded(
-                    child: InkWell(
-                      onTap: () { if (_mine != mine) { setState(() { _mine = mine; _loading = true; _rows = []; }); _load(); } },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _mine == mine ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 2.5))),
-                        child: Text('$label · $n', style: TextStyle(fontWeight: _mine == mine ? FontWeight.w800 : FontWeight.w500)),
-                      ),
-                    ),
-                  ),
-              ]),
+              WaSearchBar(
+                controller: _searchCtl,
+                hint: 'Search name or number',
+                onChanged: (v) {
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 400), () { _q = v.trim(); _load(); });
+                },
+              ),
+              // the status tabs, as pills with their counts
+              WaPills(
+                labels: [for (final t in _tabs) _counts[t.$1]! > 0 ? '${t.$2} ${_counts[t.$1]}' : t.$2],
+                index: _tc.index,
+                onChanged: (i) => _tc.index = i,
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: TextField(
-                  decoration: const InputDecoration(hintText: 'Search name / phone', prefixIcon: Icon(Icons.search), isDense: true, border: OutlineInputBorder()),
-                  onChanged: (v) {
-                    _debounce?.cancel();
-                    _debounce = Timer(const Duration(milliseconds: 400), () { _q = v.trim(); _load(); });
-                  },
-                ),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Align(alignment: Alignment.centerLeft, child: Text(_mine ? 'Only chats assigned to me' : 'Every website chat you can see', style: TextStyle(fontSize: 11.5, color: context.mutedColor))),
               ),
               Expanded(
-                child: RefreshIndicator(
-                  onRefresh: _load,
-                  child: _rows.isEmpty
-                      ? ListView(children: [Padding(padding: const EdgeInsets.all(48), child: Center(child: Text(_mine ? 'No chats assigned to you here.' : 'No $_tab chats.')))])
-                      : ListView(children: [for (final g in _groups) ..._group(g)]),
-                ),
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : RefreshIndicator(
+                        onRefresh: _load,
+                        child: _rows.isEmpty
+                            ? ListView(children: [Padding(padding: const EdgeInsets.all(48), child: Center(child: Text(_searchCtl.text.trim().isNotEmpty ? 'No chats match "${_searchCtl.text.trim()}".' : (_mine ? 'No chats assigned to you here.' : 'No $_tab chats.'))))])
+                            : ListView(children: [for (final g in _groups) ..._group(g)]),
+                      ),
               ),
             ]),
     );
@@ -264,7 +290,7 @@ class _WidgetChatsPageState extends State<WidgetChatsPage> with SingleTickerProv
     final expanded = _openKey == key;
     return [
       _row(r, count: multi ? list.length : 0, expanded: expanded, onToggle: multi ? () => setState(() => _openKey = expanded ? null : key) : null),
-      const Divider(height: 1),
+      const Divider(height: 1, indent: 82),
       if (multi && expanded)
         for (final c in list) ...[
           ListTile(
@@ -290,29 +316,84 @@ class _WidgetChatsPageState extends State<WidgetChatsPage> with SingleTickerProv
   Widget _row(Rec r, {int count = 0, bool expanded = false, VoidCallback? onToggle}) {
     final live = r['live_status'] as String?;
     final canAccept = live == 'waiting' || live == 'missed';
-    final unread = _tab == 'unread';
+    final waiting = live == 'waiting' || r['case_status'] == 'unread';
     final badge = _badge(r);
     final by = r['staff_name'] != null && r['case_status'] == 'attended' ? ' · by ${r['staff_name']}' : '';
-    return ListTile(
+    final info = '${r['visitor_phone'] ?? 'No number'} · ${(r['widget'] as Map?)?['name'] ?? ''}$by';
+    final hasLast = r['last_text'] != null;
+    final extras = <Widget>[
+      if (hasLast) Text(info, style: TextStyle(fontSize: 11.5, color: context.mutedColor)),
+      if (badge != null) badge,
+      if (count > 0) _pill('$count chats ${expanded ? '▴' : '▾'}', Colors.grey),
+      if (canAccept) FilledButton(style: FilledButton.styleFrom(visualDensity: VisualDensity.compact), onPressed: () => _accept(r), child: Text(live == 'waiting' ? 'Accept chat' : 'Start chat')),
+    ];
+    return WaChatTile(
+      title: (r['visitor_name'] ?? 'Visitor').toString(),
+      subtitle: hasLast ? r['last_text'].toString() : info,
+      time: when(r['last_message_at']),
+      color: const Color(0xFF6366F1),
+      unread: waiting ? 1 : 0,
+      unreadDot: true,
       onTap: () { _open(r); onToggle?.call(); },
-      title: Row(children: [
-        Expanded(child: Text((r['visitor_name'] ?? 'Visitor').toString(),
-            style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500), overflow: TextOverflow.ellipsis)),
-        if (count > 0) Padding(padding: const EdgeInsets.only(right: 6), child: _pill('$count chats ${expanded ? '▴' : '▾'}', Colors.grey)),
-        if (badge != null) badge,
-      ]),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${r['visitor_phone'] ?? 'No number'} · ${(r['widget'] as Map?)?['name'] ?? ''}$by', style: const TextStyle(fontSize: 12)),
-        if (r['last_text'] != null) Text(r['last_text'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        if (canAccept)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: FilledButton(onPressed: () => _accept(r), child: Text(live == 'waiting' ? 'Accept chat' : 'Start chat')),
-          ),
-      ]),
-      trailing: unread ? const Icon(Icons.circle, size: 10, color: Colors.blue) : null,
+      extra: extras.isEmpty ? null : Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: extras),
     );
   }
+}
+
+/// The right-hand filter drawer of the website chats: which chats (all / assigned to me) and the order. Nothing changes until Apply.
+class _WidgetFilterDrawer extends StatefulWidget {
+  const _WidgetFilterDrawer({required this.mine, required this.sort, required this.allCount, required this.mineCount, required this.onApply});
+  final bool mine;
+  final String sort;
+  final int allCount, mineCount;
+  final void Function(bool mine, String sort) onApply;
+  @override
+  State<_WidgetFilterDrawer> createState() => _WidgetFilterDrawerState();
+}
+
+class _WidgetFilterDrawerState extends State<_WidgetFilterDrawer> {
+  late bool _mine = widget.mine;
+  late String _sort = widget.sort;
+
+  Widget _title(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 8), child: Text(t, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)));
+
+  @override
+  Widget build(BuildContext context) => Drawer(
+        child: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+              child: Row(children: [
+                const Expanded(child: Text('Filter and sort', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded)),
+              ]),
+            ),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+                _title('Show'),
+                SegmentedButton<bool>(
+                  segments: [ButtonSegment(value: false, label: Text('All chats · ${widget.allCount}')), ButtonSegment(value: true, label: Text('Mine · ${widget.mineCount}'))],
+                  selected: {_mine},
+                  onSelectionChanged: (v) => setState(() => _mine = v.first),
+                ),
+                _title('Sort by'),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final (k, label) in const [('new', 'Newest first'), ('old', 'Oldest first'), ('name', 'Name A–Z'), ('unread', 'Waiting first')])
+                    ChoiceChip(label: Text(label), selected: _sort == k, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => _sort = k)),
+                ]),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => setState(() { _mine = false; _sort = 'new'; }), child: const Text('Reset'))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton(onPressed: () { widget.onApply(_mine, _sort); Navigator.of(context).pop(); }, child: const Text('Apply'))),
+              ]),
+            ),
+          ]),
+        ),
+      );
 }
 
 class _WidgetChatDetailPage extends StatefulWidget {
@@ -765,7 +846,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
           const SizedBox(height: 16),
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             IconButton(onPressed: () => _finish(send: false), icon: const Icon(Icons.delete_outline_rounded, color: Colors.red), iconSize: 32),
-            FloatingActionButton(onPressed: () => _finish(send: true), child: const Icon(Icons.send_rounded)),
+            FloatingActionButton(heroTag: null, onPressed: () => _finish(send: true), child: const Icon(Icons.send_rounded)),
           ]),
         ]),
       ),

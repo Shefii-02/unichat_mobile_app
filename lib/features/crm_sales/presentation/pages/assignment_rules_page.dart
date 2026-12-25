@@ -42,6 +42,7 @@ class _AssignmentRulesPageState extends State<AssignmentRulesPage> {
   String _strategy = 'round_robin';
   String _notificationMode = 'auto';
   String _duplicateAction = 'assign_same_staff';
+  bool _sameNumberSameStaff = false;
   bool _autoAssign = true;
   Set<int> _workingDays = {1, 2, 3, 4, 5};
 
@@ -72,6 +73,7 @@ class _AssignmentRulesPageState extends State<AssignmentRulesPage> {
         _strategy = str(rule['strategy'], 'round_robin');
         _notificationMode = str(rule['notification_mode'], 'auto');
         _duplicateAction = str(rule['duplicate_action'], 'assign_same_staff');
+        _sameNumberSameStaff = rule['same_number_same_staff'] == true || rule['same_number_same_staff'] == 1;
         _autoAssign = rule['auto_assign_enabled'] != false;
         _sla.text = str(rule['sla_minutes'], '');
         _aiTakeover.text = str(rule['ai_takeover_after_minutes'], '');
@@ -116,6 +118,7 @@ class _AssignmentRulesPageState extends State<AssignmentRulesPage> {
       'max_notification_rounds': num.tryParse(_rounds.text),
       'duplicate_window_days': num.tryParse(_dupWindow.text),
       'duplicate_action': _duplicateAction,
+      'same_number_same_staff': _sameNumberSameStaff,
       'working_hours_start': _wStart.text,
       'working_hours_end': _wEnd.text,
       'working_days': _workingDays.toList()..sort(),
@@ -254,6 +257,13 @@ class _AssignmentRulesPageState extends State<AssignmentRulesPage> {
             const SizedBox(width: 8),
             Expanded(child: TextField(controller: _dupWindow, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Window (days)', isDense: true))),
           ]),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Same number again → same staff'),
+            subtitle: const Text('Give it to the staff it was already shared with. Off = normal assignment.'),
+            value: _sameNumberSameStaff,
+            onChanged: (v) => setState(() => _sameNumberSameStaff = v),
+          ),
           const SizedBox(height: 20),
           const Text('Working days & timezone', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           const SizedBox(height: 8),

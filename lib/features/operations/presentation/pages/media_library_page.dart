@@ -145,7 +145,7 @@ class _MediaLibraryPageState extends ConsumerState<MediaLibraryPage> with Single
           title: Text(insideFolder && _tabs.index == 0 ? str(_activeFolder!['name'], 'Folder') : 'Media Library'),
           bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Folders'), Tab(text: 'All files')]),
         ),
-        floatingActionButton: FloatingActionButton(
+        floatingActionButton: FloatingActionButton(heroTag: null, 
           onPressed: () => _showAddMenu(context),
           child: const Icon(Icons.add_rounded),
         ),

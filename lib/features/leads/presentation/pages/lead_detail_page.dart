@@ -1,4 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
+import 'package:unichat_mobile_app/core/utils/dial.dart';
+import 'package:unichat_mobile_app/core/widgets/brand_icons.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:unichat_mobile_app/features/leads/presentation/widgets/lead_inst
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:unichat_mobile_app/core/api/leads_api.dart';
+import 'package:unichat_mobile_app/core/api/contacts_api.dart';
 import 'package:unichat_mobile_app/core/api/staff_api.dart';
 
 // Riverpod 3 re-requests a failed call again and again. A 403 / 404 ("not your lead", "not found") will never succeed on retry, so stop at once.
@@ -73,11 +76,11 @@ class LeadDetailPage extends ConsumerWidget {
 
   Widget _chip(Widget child, Color bg) => Container(height: 32, padding: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)), alignment: Alignment.center, child: child);
 
-  Widget _action(IconData icon, String label, Color bg, Color fg, VoidCallback onTap) => Expanded(
+  Widget _action(IconData icon, String label, Color bg, Color fg, VoidCallback onTap, {Widget? image}) => Expanded(
         child: InkWell(
           onTap: onTap,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 44, height: 44, decoration: BoxDecoration(color: bg, shape: BoxShape.circle), child: Icon(icon, size: 18, color: fg)),
+            image != null ? SizedBox(width: 44, height: 44, child: Padding(padding: const EdgeInsets.all(1), child: image)) : Container(width: 44, height: 44, decoration: BoxDecoration(color: bg, shape: BoxShape.circle), child: Icon(icon, size: 18, color: fg)),
             const SizedBox(height: 4),
             Text(label, style: const TextStyle(fontSize: 11, color: _ink)),
           ]),
@@ -239,6 +242,8 @@ class LeadDetailPage extends ConsumerWidget {
                     itemBuilder: (_) => [for (final st in _stages) PopupMenuItem(value: st, child: Text(stageLabel(st)))],
                     child: _chip(Text('${stageLabel(stage)} ▾', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _header)), Colors.white),
                   ),
+                  if (lead != null)
+                    _chip(Text(str((lead['listing'] as Map?)?['title']).isEmpty ? '+ Add product' : '🎓 ${str((lead['listing'] as Map?)?['title'])}', style: const TextStyle(fontSize: 12, color: Colors.white)), _headerBtn),
                   if (deal.isNotEmpty) _chip(Text('$deal deal', style: const TextStyle(fontSize: 12, color: Colors.white)), _headerBtn),
                   if (priority.isNotEmpty)
                     _chip(Text(hot ? 'Hot' : priority[0].toUpperCase() + priority.substring(1), style: TextStyle(fontSize: 12, color: hot ? const Color(0xFFFFD7D2) : Colors.white)), hot ? const Color(0xFF5C2A2A) : _headerBtn),
@@ -250,8 +255,8 @@ class LeadDetailPage extends ConsumerWidget {
               color: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
               child: Row(children: [
-                _action(Icons.call_outlined, 'Call', const Color(0xFFE8F3F1), _teal, () => phone.isEmpty ? ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No phone number on this lead.'))) : launchUrl(Uri.parse('tel:$phone'))),
-                _action(Icons.chat_bubble_outline_rounded, 'WhatsApp', const Color(0xFF25A35A), Colors.white, () => DefaultTabController.of(context).animateTo(2)),
+                _action(Icons.call_outlined, 'Call', const Color(0xFFE8F3F1), _teal, () => phone.isEmpty ? ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No phone number on this lead.'))) : launchUrl(Uri.parse(dialUrl(phone))), image: const CallBrandIcon()),
+                _action(Icons.chat_bubble_outline_rounded, 'WhatsApp', const Color(0xFF25A35A), Colors.white, () => DefaultTabController.of(context).animateTo(2), image: const WhatsAppBrandIcon()),
                 _action(Icons.edit_outlined, 'Note', const Color(0xFFECEBFB), const Color(0xFF3F37A8), () => _addNote(context, ref)),
                 _action(Icons.schedule_rounded, 'Follow-up', const Color(0xFFFFF4E5), const Color(0xFF93370D), () => _logActivity(context, ref)),
                 _action(Icons.swap_horiz_rounded, 'Transfer', const Color(0xFFF1F2F6), _ink, () => PermissionGuard.can('staff.view') ? _assign(context, ref) : ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You can\'t transfer leads.')))),
@@ -313,11 +318,11 @@ class LeadDetailPage extends ConsumerWidget {
                                   await ref.read(_leadProvider(id).future);
                                 },
                                 child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
-                                  LeadContactCard(leadId: id, lead: lead!),
+                                  LeadContactCard(leadId: id, lead: lead!, onChanged: () => _refresh(ref)),
                                   LeadPipelineCard(stage: stage, onStage: (v) => _changeStage(context, ref, lead, v)),
                                 ]),
                               ),
-                          'Info': () => LeadInfoTab(lead: lead!, onEdit: () => _editCategory(context, ref, lead)),
+                          'Info': () => LeadInfoTab(lead: lead!, onEdit: () => _editCategory(context, ref, lead), onContactChanged: () => _refresh(ref)),
                           'Staff': () => LeadStaffTab(
                                 lead: lead!,
                                 onAssign: () => _assign(context, ref),
@@ -505,6 +510,8 @@ class LeadDetailPage extends ConsumerWidget {
   /// Edit lead — the same fields as the web form: priority, categories (several, first is primary), product / service, expected deal value, notes.
   Future<void> _editCategory(BuildContext context, WidgetRef ref, Rec lead) async {
     final data = <String, dynamic>{};
+    final contactData = <String, dynamic>{};   // name / email / number — saved first, like the web "Edit lead" drawer
+    final contact = lead['contact'] is Map ? (lead['contact'] as Map).cast<String, dynamic>() : <String, dynamic>{};
     final form = LeadFormState();
     form.categories.addAll((lead['categories'] as List?)?.map((e) => '$e') ?? [if (str(lead['category']).isNotEmpty) str(lead['category'])]);
     form.itemId = (lead['listing_id'] as num?)?.toInt();
@@ -514,6 +521,11 @@ class LeadDetailPage extends ConsumerWidget {
       title: 'Edit lead',
       submitLabel: 'Save changes',
       fields: (ctx) => [
+        if (contact['id'] != null) ...[
+          const Padding(padding: EdgeInsets.only(bottom: 4), child: Text('CONTACT INFORMATION', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: Colors.grey))),
+          ...contactEditFields(contact, contactData),
+          const Divider(height: 24),
+        ],
         FRadio<String>(label: 'Priority', options: const ['low', 'medium', 'high'], initial: str(lead['priority'], 'medium'), onSaved: (v) => data['priority'] = v ?? 'medium'),
         LeadCategoriesField(state: form),
         LeadItemField(state: form),
@@ -527,6 +539,9 @@ class LeadDetailPage extends ConsumerWidget {
       ],
       onSubmit: () async {
         if (form.itemId != null) data['listing_id'] = form.itemId;
+        // the contact first: a number another contact already holds stops here with the server's message, before anything else is saved
+        final changed = contact['id'] != null && (contactData['name'] != (str(contact['name'], '').isEmpty ? null : str(contact['name'], '')) || contactData['email'] != (str(contact['email'], '').isEmpty ? null : str(contact['email'], '')) || contactData.containsKey('phone'));
+        if (changed) await ContactsApi.update(contact['id'], data: contactData);
         await LeadsApi.update(id, data: data);
         if (form.categories.join('|') != before.join('|')) await LeadsApi.setCategories(id, data: {'categories': form.categories});
       },

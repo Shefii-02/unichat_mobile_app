@@ -320,6 +320,12 @@ class SalesRoutes {
   static String leadsByLeadWaChat(Object lead) => '/leads/$lead/wa-chat'; // GET
   static String leadsByLeadWaChatSend(Object lead) =>
       '/leads/$lead/wa-chat/send'; // POST
+  static String leadsByLeadWaChatSendMedia(Object lead) =>
+      '/leads/$lead/wa-chat/send-media'; // POST multipart: a photo / video / file / voice note
+  static String leadsByLeadWaChatReact(Object lead) =>
+      '/leads/$lead/wa-chat/react'; // POST
+  static String leadsByLeadWaChatMedia(Object lead) =>
+      '/leads/$lead/wa-chat/media'; // GET the real file of one message
 
   // ── listings ──
   static const listings = '/listings'; // GET/POST

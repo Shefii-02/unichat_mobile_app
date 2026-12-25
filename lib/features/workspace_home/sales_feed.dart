@@ -1,9 +1,13 @@
+import 'package:unichat_mobile_app/core/utils/dial.dart';
+import 'package:unichat_mobile_app/core/widgets/brand_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unichat_mobile_app/features/workspace_home/sales_home_prefs.dart';
 import 'package:unichat_mobile_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:unichat_mobile_app/features/chats/presentation/pages/wa_session_chat_room_page.dart';
 import 'package:unichat_mobile_app/features/modules/wa_chat_api.dart';
 import 'package:go_router/go_router.dart';
+import 'package:unichat_mobile_app/core/theme/app_theme.dart';
 import 'package:unichat_mobile_app/core/theme/mockup_palette.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:unichat_mobile_app/features/wa_cloud/presentation/pages/wa_cloud_inbox_page.dart';
@@ -19,7 +23,7 @@ import 'package:unichat_mobile_app/core/api/staff_api.dart';
 /// The Sales dashboard's work lists as horizontal tabs — Hot leads, Today's tasks, Today's follow-ups, Today's installment follow-ups.
 /// Each tab loads the latest 10 and a "Load more" button fetches the next 10 (GET /sales/me/{hot-leads|tasks|follow-ups|installments}). Every row has: call, WhatsApp (wa.me),
 /// the WA Cloud inbox chat, and a "note / activity" sheet (tapping the row opens that sheet too).
-class SalesFeed extends StatefulWidget {
+class SalesFeed extends ConsumerStatefulWidget {
   const SalesFeed({super.key, this.onChanged}) : rowItem = null;
 
   /// A single lead card with the same swipe / tap / long-press behaviour as the Hot leads tab (used by the My Leads list). [rowItem] uses the
@@ -32,7 +36,7 @@ class SalesFeed extends StatefulWidget {
   final VoidCallback? onChanged;
 
   @override
-  State<SalesFeed> createState() => _SalesFeedState();
+  ConsumerState<SalesFeed> createState() => _SalesFeedState();
 }
 
 class _TabData {
@@ -41,17 +45,23 @@ class _TabData {
   String? error;
 }
 
-class _SalesFeedState extends State<SalesFeed> {
+class _SalesFeedState extends ConsumerState<SalesFeed> {
   static const _pageSize = 10;
   static const _tabs = [
+    ('new', 'New leads', 'No new leads right now.'),
     ('hot', 'Hot leads', 'New leads assigned to you will appear here.'),
+    ('missed', 'Missed follow-ups', 'No missed follow-ups — nice.'),
+    ('starred', 'Star leads', 'Leads you star will appear here.'),
+    ('assigned_today', 'Assigned today', 'No leads were assigned to you today.'),
+    ('todo', 'To-do list', ''),
+    ('notes', 'Sticky notes', ''),
     ('tasks', "Today's tasks", 'No tasks due today — nice.'),
     ('followups', "Today's follow-ups", 'No follow-ups due today — nice.'),
     ('installments', 'Installment follow-ups', 'No installments to follow up today.'),
   ];
 
   final _data = {for (final t in _tabs) t.$1: _TabData()};
-  String _tab = 'hot';
+  String _tab = 'new';
   // Tasks tab: Overdue / Today / Completed today, with counts from the feed; an empty one is hidden
   String _scope = 'today';
   Map<String, int> _counts = const {};
@@ -61,9 +71,22 @@ class _SalesFeedState extends State<SalesFeed> {
   void initState() {
     super.initState();
     if (widget.rowItem != null) return;
-    for (final t in _tabs) {
-      _load(t.$1);
+    for (final k in ref.read(salesTabsProvider)) {
+      _openTab(k, select: false);
     }
+  }
+
+  /// Lists that are rows of leads (opening one goes to the lead).
+  static bool _isLead(String t) => const {'new', 'hot', 'missed', 'starred', 'assigned_today'}.contains(t);
+
+  /// To-do and Sticky notes have no list here — they open their own page. Anything else is selected and loaded once.
+  void _openTab(String k, {bool select = true}) {
+    if (k == 'todo' || k == 'notes') {
+      if (select) context.push(k == 'todo' ? '/todo' : '/sticky-notes');
+      return;
+    }
+    if (select) setState(() => _tab = k);
+    if (!_data[k]!.loaded) _load(k);
   }
 
   Future<void> _load(String tab, {bool more = false}) async {
@@ -164,7 +187,7 @@ class _SalesFeedState extends State<SalesFeed> {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('Open WhatsApp · $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                          Text('+$phone', style: const TextStyle(fontSize: 12, color: Color(0xFF5B5A6B))),
+                          Text('+$phone', style: TextStyle(fontSize: 12, color: Color(0xFF5B5A6B))),
                         ]),
                       ),
                       IconButton(tooltip: 'Close', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
@@ -225,7 +248,7 @@ class _SalesFeedState extends State<SalesFeed> {
     );
   }
 
-  void _call(Map<String, dynamic> it) => _digits(it['phone']).isEmpty ? _toast('No phone number on this one.') : _launch('tel:${it['phone']}');
+  void _call(Map<String, dynamic> it) => _digits(it['phone']).isEmpty ? _toast('No phone number on this one.') : _launch(dialUrl(it['phone']));
 
   /// One sheet for both: a plain note, or a logged call / message / meeting with its outcome and next follow-up.
   Future<void> _addActivity(Map<String, dynamic> it, {String kind = 'note'}) async {
@@ -288,6 +311,13 @@ class _SalesFeedState extends State<SalesFeed> {
   @override
   Widget build(BuildContext context) {
     if (widget.rowItem != null) return Padding(padding: const EdgeInsets.only(bottom: 8), child: _row(widget.rowItem!));
+    final tabs = ref.watch(salesTabsProvider);
+    if (!tabs.contains(_tab)) {
+      _tab = tabs.firstWhere((k) => k != 'todo' && k != 'notes', orElse: () => 'new');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_data[_tab]!.loaded) _load(_tab);
+      });
+    }
     final d = _data[_tab]!;
     final empty = _tabs.firstWhere((t) => t.$1 == _tab).$3;
     return Padding(
@@ -297,21 +327,21 @@ class _SalesFeedState extends State<SalesFeed> {
         Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(color: const Color(0xFFE9EAF0), borderRadius: BorderRadius.circular(10)),
-          child: Row(children: [
-            for (final t in _tabs)
-              Expanded(
+          child: SingleChildScrollView(
+           scrollDirection: Axis.horizontal,
+           child: Row(children: [
+            for (final t in tabs.map((k) => _tabs.firstWhere((e) => e.$1 == k)))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1),
                 child: Semantics(
                   button: true,
                   selected: t.$1 == _tab,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      setState(() => _tab = t.$1);
-                      if (!_data[t.$1]!.loaded) _load(t.$1);
-                    },
+                    onTap: () => _openTab(t.$1),
                     child: Container(
                       height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: t.$1 == _tab ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                       child: FittedBox(
@@ -323,6 +353,7 @@ class _SalesFeedState extends State<SalesFeed> {
                 ),
               ),
           ]),
+          ),
         ),
         const SizedBox(height: 10),
         if (_tab == 'tasks' && _scopes.where((sc) => (_counts[sc.$1] ?? 0) > 0).isNotEmpty) ...[
@@ -352,7 +383,7 @@ class _SalesFeedState extends State<SalesFeed> {
         else if (!d.loaded)
           const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
         else if (d.items.isEmpty)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Text(empty, style: const TextStyle(fontSize: 12, color: Color(0xFF5B5A6B)))))
+          Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Text(empty, style: TextStyle(fontSize: 12, color: Color(0xFF5B5A6B)))))
         else
           Column(children: [for (final it in d.items) Padding(padding: const EdgeInsets.only(bottom: 8), child: _row(it))]),
         if (d.loaded && d.hasMore)
@@ -367,15 +398,15 @@ class _SalesFeedState extends State<SalesFeed> {
     );
   }
 
-  static const _short = {'hot': 'Hot leads', 'tasks': 'Tasks', 'followups': 'Follow-ups', 'installments': 'Installments'};
+  static const _short = {'new': 'New leads', 'hot': 'Hot leads', 'tasks': 'Tasks', 'followups': 'Follow-ups', 'missed': 'Missed', 'installments': 'Installments', 'starred': 'Starred', 'assigned_today': 'Assigned today', 'todo': 'To-do', 'notes': 'Notes'};
 
-  Widget _circle(IconData icon, String label, Color bg, Color fg, VoidCallback onTap) => Semantics(
+  Widget _circle(IconData icon, String label, Color bg, Color fg, VoidCallback onTap, {Widget? image}) => Semantics(
         button: true,
         label: label,
         child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
-          child: Container(width: 44, height: 44, alignment: Alignment.center, child: Container(width: 44, height: 44, decoration: BoxDecoration(color: bg, shape: BoxShape.circle), child: Icon(icon, size: 18, color: fg))),
+          child: Container(width: 44, height: 44, alignment: Alignment.center, child: image != null ? SizedBox(width: 40, height: 40, child: image) : Container(width: 44, height: 44, decoration: BoxDecoration(color: bg, shape: BoxShape.circle), child: Icon(icon, size: 18, color: fg))),
         ),
       );
 
@@ -486,7 +517,7 @@ class _SalesFeedState extends State<SalesFeed> {
       : Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 92, child: Text(k, style: const TextStyle(fontSize: 12, color: Color(0xFF5B5A6B)))),
+            SizedBox(width: 92, child: Text(k, style: TextStyle(fontSize: 12, color: Color(0xFF5B5A6B)))),
             Expanded(child: Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
           ]),
         );
@@ -717,7 +748,7 @@ class _SalesFeedState extends State<SalesFeed> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text([_pretty(a['kind']), if ('${a['outcome'] ?? ''}'.isNotEmpty) _pretty(a['outcome'])].join(' · '), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                        Text('${_when(a['happened_at'] ?? a['created_at'])}${'${a['by'] ?? ''}'.isEmpty ? '' : ' · ${a['by']}'}', style: const TextStyle(fontSize: 11, color: Color(0xFF5B5A6B))),
+                        Text('${_when(a['happened_at'] ?? a['created_at'])}${'${a['by'] ?? ''}'.isEmpty ? '' : ' · ${a['by']}'}', style: TextStyle(fontSize: 11, color: Color(0xFF5B5A6B))),
                         if ('${a['notes'] ?? ''}'.isNotEmpty) Text('${a['notes']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
                       ]),
                     ),
@@ -777,7 +808,7 @@ class _SalesFeedState extends State<SalesFeed> {
               _kv('Promised on', '${_inst(it)['promised_on'] ?? ''}'),
             ],
             if (isTask) _kv('Notes', '${it['description'] ?? ''}'),
-            if (at.isNotEmpty) _kv(tab == 'hot' ? 'Last update' : 'Due', tab == 'hot' ? '${wsAgo(at)} ago' : (at.contains(':') && at.length > 10 ? '${at.substring(0, 10)} ${wsClock(at)}' : at)),
+            if (at.isNotEmpty) _kv(_isLead(tab) ? 'Last update' : 'Due', _isLead(tab) ? '${wsAgo(at)} ago' : (at.contains(':') && at.length > 10 ? '${at.substring(0, 10)} ${wsClock(at)}' : at)),
             if (leadId != null && tab != 'tasks') _leadInsight(leadId),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -817,10 +848,10 @@ class _SalesFeedState extends State<SalesFeed> {
     final overdue = it['overdue'] == true;
     final at = '${it['at'] ?? ''}';
     final isTask = _tab == 'tasks' || _tab == 'followups';
-    final name = '${_tab == 'hot' || _tab == 'installments' ? it['name'] ?? '' : it['title'] ?? ''}';
+    final name = '${_isLead(_tab) || _tab == 'installments' ? it['name'] ?? '' : it['title'] ?? ''}';
     final sub = [
       '${it['subtitle'] ?? ''}',
-      if (_tab == 'hot' && at.isNotEmpty) '${wsAgo(at)} ago',
+      if (_isLead(_tab) && at.isNotEmpty) '${wsAgo(at)} ago',
     ].where((x) => x.isNotEmpty).join(' · ');
     final String? due = it['done'] == true
         ? 'Completed${at.contains(':') && at.length > 10 ? ' · due ${wsClock(at)}' : ''}'
@@ -852,7 +883,7 @@ class _SalesFeedState extends State<SalesFeed> {
         onTap: () {
           if (isTasksTab || _tab == 'installments') return _details(it);
           final id = n(it['lead_id'])?.toInt();
-          if ((_tab == 'hot' || _tab == 'followups') && id != null) {
+          if ((_isLead(_tab) || _tab == 'followups') && id != null) {
             context.push('/lead-detail/$id');
             return;
           }
@@ -891,6 +922,7 @@ class _SalesFeedState extends State<SalesFeed> {
                   const SizedBox(height: 5),
                   Wrap(spacing: 5, runSpacing: 4, children: [
                     if (kind != null) _chip(kind.$1, const Color(0xFFEEEBFE), const Color(0xFF4F46E5), icon: kind.$2),
+                    if (it['done_today'] == true) _chip('Done today', const Color(0xFFE6F6EC), const Color(0xFF1E8E4E), icon: Icons.check_circle_rounded),   // already called / messaged today — sorted to the bottom of Hot leads
                     if (prio.isNotEmpty) _chip(_pretty(prio), _prioColors(prio).$1, _prioColors(prio).$2, icon: Icons.flag_rounded),
                     if (src.isNotEmpty) _chip(src, const Color(0xFFEEEEF3), const Color(0xFF3D3C4D), icon: Icons.input_rounded),
                   ]),
@@ -907,9 +939,9 @@ class _SalesFeedState extends State<SalesFeed> {
             else if (isTasksTab)
               const SizedBox.shrink()
             else ...[
-              _circle(Icons.phone_outlined, 'Call', const Color(0xFFE8F3F1), const Color(0xFF2F7D73), () => _call(it)),
+              _circle(Icons.phone_outlined, 'Call', const Color(0xFFE8F3F1), const Color(0xFF2F7D73), () => _call(it), image: const CallBrandIcon()),
               const SizedBox(width: 8),
-              _circle(Icons.chat_rounded, 'WhatsApp', const Color(0xFF25A35A), Colors.white, () => _whatsApp(it)),
+              _circle(Icons.chat_rounded, 'WhatsApp', const Color(0xFF25A35A), Colors.white, () => _whatsApp(it), image: const WhatsAppBrandIcon()),
             ],
           ]),
         ),
@@ -1020,7 +1052,7 @@ class _TaskActionSheetState extends State<_TaskActionSheet> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_edit ? 'Edit task' : _reject ? 'Reject task' : 'Complete task', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            Text('${widget.task['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF5B5A6B))),
+            Text('${widget.task['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Color(0xFF5B5A6B))),
             gap,
             if (_edit) ...[
               TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title', isDense: true, border: OutlineInputBorder())),

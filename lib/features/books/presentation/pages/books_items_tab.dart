@@ -101,7 +101,7 @@ class _BooksItemsTabState extends State<BooksItemsTab> with AutomaticKeepAliveCl
     final total = _rows.fold<num>(0, (s, r) => s + numOf(r['stock_value']));
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _form(null), icon: const Icon(Icons.add_rounded), label: const Text('Item')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _form(null), icon: const Icon(Icons.add_rounded), label: const Text('Item')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),

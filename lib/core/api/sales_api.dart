@@ -53,9 +53,11 @@ class MyLeadsFilters {
     ('follow_ups', 'Follow-ups'),
     ('missed', 'Missed'),
     ('called', 'Called'),
-    ('won', 'Won'),
+    ('won', 'Converted'),
     ('lost', 'Lost'),
     ('transferred', 'Transferred'),
+    ('starred', 'Starred'),
+    ('assigned_today', 'Assigned today'),
   ];
   static const installments = [
     ('installments_missed', 'Missed'),
@@ -192,13 +194,14 @@ class SalesMeApi {
     int limit = 10,
   }) => _page(SalesMeRoutes.myLeads, offset, limit, {'filter': filter});
 
-  /// The list for a Home tab key: hot | tasks | followups | installments.
+  /// The list for a Home tab key: new | hot | tasks | followups | installments.
   static Future<SalesPage> forTab(
     String tab, {
     int offset = 0,
     int limit = 10,
     String? scope,
   }) => switch (tab) {
+    'new' || 'missed' || 'starred' || 'assigned_today' => myLeads(tab, offset: offset, limit: limit),
     'hot' => hotLeads(offset: offset, limit: limit),
     'tasks' => tasks(offset: offset, limit: limit, scope: scope),
     'followups' => followUps(offset: offset, limit: limit),

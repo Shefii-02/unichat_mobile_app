@@ -1,9 +1,31 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
+
+bool _isLocal(String url) => url.startsWith('file://');
+bool _isData(String url) => url.startsWith('data:');
+
+/// A local file for a `file://` or inline `data:` url (an inline one is written to a temp file first); null for a normal web url.
+Future<String?> _localFile(String url, String name) async {
+  if (_isLocal(url)) return url.substring(7);
+  if (_isData(url)) {
+    final i = url.indexOf('base64,');
+    if (i < 0) return null;
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/${DateTime.now().microsecondsSinceEpoch}-$name');
+    await f.writeAsBytes(base64Decode(url.substring(i + 7)), flush: true);
+    return f.path;
+  }
+  return null;
+}
 
 /// Real photo / voice note / video / file of a WA Cloud inbox message (`content.media`), drawn
 /// the way WhatsApp does instead of a "[image]" placeholder.
@@ -23,12 +45,24 @@ class InboxMedia extends StatelessWidget {
       case 'sticker':
         return _image(context);
       case 'audio':
-        return _AudioBubble(url: _url, voice: media['voice'] == true, color: textColor);
+      case 'voice':
+      case 'ptt':
+        return _AudioBubble(url: _url, voice: media['voice'] == true || type != 'audio', color: textColor);
       case 'video':
         return _video(context);
       default:
         return _document(context);
     }
+  }
+
+  /// The picture itself: a web url, a file on the phone, or inline data.
+  Widget _picture({double? width, double? height, required BoxFit fit, Widget Function(BuildContext, String)? placeholder, Widget Function(BuildContext, String, Object)? error}) {
+    if (_isLocal(_url)) return Image.file(File(_url.substring(7)), width: width, height: height, fit: fit, errorBuilder: (c, e, s) => error?.call(c, _url, e) ?? const SizedBox());
+    if (_isData(_url)) {
+      final i = _url.indexOf('base64,');
+      return Image.memory(base64Decode(i < 0 ? '' : _url.substring(i + 7)), width: width, height: height, fit: fit, errorBuilder: (c, e, s) => error?.call(c, _url, e) ?? const SizedBox());
+    }
+    return CachedNetworkImage(imageUrl: _url, width: width, height: height, fit: fit, placeholder: placeholder, errorWidget: error);
   }
 
   Widget _image(BuildContext context) {
@@ -39,7 +73,7 @@ class InboxMedia extends StatelessWidget {
         builder: (_) => Dialog.fullscreen(
           backgroundColor: Colors.black,
           child: Stack(children: [
-            Center(child: InteractiveViewer(child: CachedNetworkImage(imageUrl: _url, fit: BoxFit.contain))),
+            Center(child: InteractiveViewer(child: _picture(fit: BoxFit.contain))),
             Positioned(
               top: 32,
               right: 8,
@@ -53,20 +87,23 @@ class InboxMedia extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(sticker ? 0 : 8),
-        child: CachedNetworkImage(
-          imageUrl: _url,
+        child: _picture(
           width: sticker ? 130 : 220,
           height: sticker ? 130 : null,
           fit: sticker ? BoxFit.contain : BoxFit.cover,
           placeholder: (_, __) => const SizedBox(width: 220, height: 160, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
-          errorWidget: (_, __, ___) => _fallback(Icons.broken_image_rounded, 'Photo unavailable'),
+          error: (_, __, ___) => _fallback(Icons.broken_image_rounded, 'Photo unavailable'),
         ),
       ),
     );
   }
 
   Widget _video(BuildContext context) => InkWell(
-        onTap: () => launchUrl(Uri.parse(_url), mode: LaunchMode.externalApplication),
+        onTap: () async {
+          final local = await _localFile(_url, 'video.mp4');
+          if (local != null && context.mounted) { await showDialog(context: context, builder: (_) => _VideoDialog(path: local)); return; }   // a file on the phone plays right here
+          launchUrl(Uri.parse(_url), mode: LaunchMode.externalApplication);
+        },
         child: Container(
           width: 220,
           height: 140,
@@ -80,7 +117,11 @@ class InboxMedia extends StatelessWidget {
     final mime = '${media['mime'] ?? ''}'.split('/').last.toUpperCase();
     final size = _size(media['size']);
     return InkWell(
-      onTap: () => launchUrl(Uri.parse(_url), mode: LaunchMode.externalApplication),
+      onTap: () async {
+        final local = await _localFile(_url, name);
+        if (local != null) { await Share.shareXFiles([XFile(local, name: name)]); return; }   // a file on the phone: hand it to whatever app opens it
+        launchUrl(Uri.parse(_url), mode: LaunchMode.externalApplication);
+      },
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(color: textColor.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(8)),
@@ -159,7 +200,8 @@ class _AudioBubbleState extends State<_AudioBubble> {
     if (_playing) {
       await _player.pause();
     } else {
-      await _player.play(UrlSource(widget.url));
+      final local = await _localFile(widget.url, 'voice');
+      await _player.play(local != null ? DeviceFileSource(local) : UrlSource(widget.url));
     }
   }
 
@@ -189,4 +231,38 @@ class _AudioBubbleState extends State<_AudioBubble> {
       ]),
     );
   }
+}
+
+/// Full-screen player for a video that is a file on the phone.
+class _VideoDialog extends StatefulWidget {
+  const _VideoDialog({required this.path});
+  final String path;
+  @override
+  State<_VideoDialog> createState() => _VideoDialogState();
+}
+
+class _VideoDialogState extends State<_VideoDialog> {
+  late final VideoPlayerController _c = VideoPlayerController.file(File(widget.path));
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.initialize().then((_) { if (mounted) { setState(() => _ready = true); _c.play(); } });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(children: [
+          Center(child: _ready ? GestureDetector(onTap: () => setState(() => _c.value.isPlaying ? _c.pause() : _c.play()), child: AspectRatio(aspectRatio: _c.value.aspectRatio, child: VideoPlayer(_c))) : const CircularProgressIndicator()),
+          Positioned(top: 32, right: 8, child: IconButton(icon: const Icon(Icons.close_rounded, color: Colors.white), onPressed: () => Navigator.of(context).pop())),
+        ]),
+      );
 }

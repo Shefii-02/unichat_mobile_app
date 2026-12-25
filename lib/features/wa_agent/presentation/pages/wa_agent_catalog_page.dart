@@ -131,7 +131,7 @@ class _WaAgentCatalogPageState extends State<WaAgentCatalogPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _openEditor(),
         icon: const Icon(Icons.add_rounded),
         label: Text('Add $_listingType'),

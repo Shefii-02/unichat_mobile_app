@@ -182,11 +182,29 @@ void main() {
     expect(h.fields('/hr/attendance/clock-in')['note'], 'Traffic');
   });
 
-  testWidgets('a server error is shown, not swallowed, and the punch is reported as not done', (tester) async {
+  testWidgets('a refused punch says why and offers Retry; Cancel ends it as not done', (tester) async {
     final h = _Harness(check: const {}, submit: (o) => const FakeReply(422, {'errors': {'clock_in': ["You're already clocked in."]}, 'message': "You're already clocked in."}));
     await h.start(tester);
+    expect(find.text('Attendance not marked'), findsOneWidget);
+    expect(find.textContaining('already clocked in'), findsWidgets, reason: 'the reason is shown in the dialog (and the toast)');
+    expect(find.byKey(const ValueKey('punch-retry')), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await _pump(tester);
     expect(h.result, isFalse);
-    expect(find.textContaining('already clocked in'), findsOneWidget);
+  });
+
+  testWidgets('Retry sends the punch again and it goes through', (tester) async {
+    var tries = 0;
+    final h = _Harness(check: const {}, submit: (o) {
+      tries++;
+      return tries == 1 ? const FakeReply(500, {'message': 'Server busy, try again.'}) : {'data': {}};
+    });
+    await h.start(tester);
+    expect(find.text('Attendance not marked'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('punch-retry')));
+    await _pump(tester);
+    expect(tries, 2);
+    expect(h.result, isTrue);
   });
 
   group('taking a break', () {

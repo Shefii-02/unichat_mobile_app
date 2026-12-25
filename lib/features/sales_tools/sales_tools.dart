@@ -1,3 +1,4 @@
+import 'package:unichat_mobile_app/core/utils/dial.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:unichat_mobile_app/core/constants/app_colors.dart';
 import 'package:unichat_mobile_app/core/network/api.dart';
+import 'package:unichat_mobile_app/core/utils/to_num.dart';
 import 'package:unichat_mobile_app/core/widgets/app_empty_state.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 
@@ -13,13 +15,18 @@ import 'package:unichat_mobile_app/features/modules/_shared.dart';
 void _toast(BuildContext c, String m) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
 Map<String, dynamic> _m(Object? o) => o is Map ? o.cast<String, dynamic>() : <String, dynamic>{};
 List<Map<String, dynamic>> _l(Object? o) => o is List ? o.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList() : <Map<String, dynamic>>[];
-String _inr(Object? v) => '₹${NumberFormat.decimalPattern('en_IN').format(((v as num?) ?? 0).round())}';
+num _n(Object? v) => toNum(v);   // money and counts arrive as numbers or as strings: read either
+String _inr(Object? v) => '₹${NumberFormat.decimalPattern('en_IN').format(_n(v).round())}';
 String _day(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
 /// A page that loads one JSON map and shows [build] with a pull-to-refresh.
 class _Loader extends StatefulWidget {
-  const _Loader({required this.title, required this.path, required this.build, this.query});
+  const _Loader({required this.title, required this.path, required this.build, this.query, this.actions, this.appBarBottom, this.endDrawer, this.scaffoldKey});
   final String title, path;
+  final List<Widget>? actions;
+  final PreferredSizeWidget? appBarBottom;
+  final Widget? endDrawer;
+  final GlobalKey<ScaffoldState>? scaffoldKey;
   final Map<String, dynamic>? query;
   final Widget Function(BuildContext, Map<String, dynamic>, Future<void> Function() reload) build;
   @override
@@ -39,7 +46,9 @@ class _LoaderState extends State<_Loader> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
+        key: widget.scaffoldKey,
+        appBar: AppBar(title: Text(widget.title), actions: widget.actions, bottom: widget.appBarBottom),
+        endDrawer: widget.endDrawer,
         body: _d == null
             ? Center(child: _err != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_err!, textAlign: TextAlign.center)) : const CircularProgressIndicator())
             : RefreshIndicator(onRefresh: _load, child: widget.build(context, _d!, _load)),
@@ -47,15 +56,105 @@ class _LoaderState extends State<_Loader> {
 }
 
 // ── My Day ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-class MyDayPage extends StatelessWidget {
+class MyDayPage extends StatefulWidget {
   const MyDayPage({super.key});
+  @override
+  State<MyDayPage> createState() => _MyDayPageState();
+}
+
+/// My Day with search (title, lead / detail, phone), filter (type and day, in a drawer from the right) and sort (time, name, type).
+/// The day's items all come in one call, so all of it is done on the phone.
+class _MyDayPageState extends State<MyDayPage> {
+  static const _sorts = [('time', 'Earliest first'), ('time_desc', 'Latest first'), ('name', 'Name A–Z'), ('type', 'Type')];
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _search = TextEditingController();
+  Set<String> _types = {}; // followup | task | event; empty = all
+  Set<String> _days = {}; // overdue | today | tomorrow; empty = all
+  String _sort = 'time';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  int get _filters => (_types.isEmpty ? 0 : 1) + (_days.isEmpty ? 0 : 1);
+
+  String _typeOf(Map<String, dynamic> x) => x['kind'] == 'followup' ? 'followup' : x['kind'] == 'event' ? 'event' : 'task';
+
+  /// The items that pass the search and the type filter, in the chosen order.
+  List<Map<String, dynamic>> _shown(List<Map<String, dynamic>> items) {
+    final q = _search.text.trim().toLowerCase();
+    final out = items.where((x) {
+      if (_types.isNotEmpty && !_types.contains(_typeOf(x))) return false;
+      if (q.isEmpty) return true;
+      return ['${x['title'] ?? ''}', '${x['sub'] ?? ''}', '${x['phone'] ?? ''}'].any((t) => t.toLowerCase().contains(q));
+    }).toList();
+    DateTime at(Map<String, dynamic> x) => DateTime.tryParse('${x['at']}') ?? DateTime(2100);
+    int byTime(Map<String, dynamic> a, Map<String, dynamic> b) => at(a).compareTo(at(b));
+    switch (_sort) {
+      case 'time_desc':
+        out.sort((a, b) => byTime(b, a));
+      case 'name':
+        out.sort((a, b) => '${a['title'] ?? ''}'.toLowerCase().compareTo('${b['title'] ?? ''}'.toLowerCase()));
+      case 'type':
+        out.sort((a, b) {
+          final c = _typeOf(a).compareTo(_typeOf(b));
+          return c != 0 ? c : byTime(a, b);
+        });
+      default:
+        out.sort(byTime);
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) => _Loader(
         title: 'My Day',
         path: '/hr/my-day',
+        scaffoldKey: _scaffoldKey,
+        appBarBottom: PreferredSize(
+          preferredSize: const Size.fromHeight(56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search task, lead or number…',
+                prefixIcon: const Icon(Icons.search, color: AppColors.textLight),
+                suffixIcon: _search.text.isEmpty ? null : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => setState(_search.clear)),
+                isDense: true,
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Sort',
+            icon: const Icon(Icons.sort_rounded),
+            initialValue: _sort,
+            onSelected: (v) => setState(() => _sort = v),
+            itemBuilder: (_) => [for (final (k, label) in _sorts) CheckedPopupMenuItem(value: k, checked: _sort == k, child: Text(label))],
+          ),
+          IconButton(
+            tooltip: 'Filter',
+            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+            icon: Badge(isLabelVisible: _filters > 0, label: Text('$_filters'), child: const Icon(Icons.tune_rounded)),
+          ),
+        ],
+        endDrawer: _MyDayFilterDrawer(types: _types, days: _days, onApply: (t, d) => setState(() { _types = t; _days = d; })),
         build: (ctx, d, reload) {
-          final sections = [('Overdue', _l(d['overdue']), const Color(0xFFDC2626)), ('Today', _l(d['today']), AppColors.primary), ('Tomorrow', _l(d['tomorrow']), AppColors.textSecondary)];
-          if (sections.every((s) => s.$2.isEmpty)) return ListView(children: const [SizedBox(height: 120), AppEmptyState(icon: Icons.task_alt_rounded, title: 'Nothing waiting', subtitle: 'A good time to work your pending leads.')]);
+          final all = [('Overdue', 'overdue', _l(d['overdue']), const Color(0xFFDC2626)), ('Today', 'today', _l(d['today']), AppColors.primary), ('Tomorrow', 'tomorrow', _l(d['tomorrow']), AppColors.textSecondary)];
+          if (all.every((s) => s.$3.isEmpty)) return ListView(children: const [SizedBox(height: 120), AppEmptyState(icon: Icons.task_alt_rounded, title: 'Nothing waiting', subtitle: 'A good time to work your pending leads.')]);
+          final sections = [for (final s in all) if (_days.isEmpty || _days.contains(s.$2)) (s.$1, _shown(s.$3), s.$4)];
+          if (sections.every((s) => s.$2.isEmpty)) {
+            return ListView(children: [
+              const SizedBox(height: 100),
+              const AppEmptyState(icon: Icons.search_off_rounded, title: 'No matches', subtitle: 'Nothing in your day matches the search or filters.'),
+              Center(child: TextButton(onPressed: () => setState(() { _search.clear(); _types = {}; _days = {}; }), child: const Text('Clear search and filters'))),
+            ]);
+          }
           Future<void> act(Map<String, dynamic> x, String what) async {
             try {
               if (what == 'done') {
@@ -78,7 +177,7 @@ class MyDayPage extends StatelessWidget {
                     title: Text('${x['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text([DateFormat('h:mm a').format(DateTime.tryParse('${x['at']}')?.toLocal() ?? DateTime.now()), if ((x['sub'] ?? '') != '') '${x['sub']}'].join(' · '), style: const TextStyle(fontSize: 12)),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if ('${x['phone'] ?? ''}'.isNotEmpty) IconButton(icon: const Icon(Icons.call_rounded, color: Color(0xFF16A34A)), onPressed: () => launchUrl(Uri.parse('tel:${x['phone']}'))),
+                      if ('${x['phone'] ?? ''}'.isNotEmpty) IconButton(icon: const Icon(Icons.call_rounded, color: Color(0xFF16A34A)), onPressed: () => launchUrl(Uri.parse(dialUrl(x['phone'])))),
                       if (x['task_id'] != null)
                         PopupMenuButton<String>(
                           onSelected: (v) => act(x, v),
@@ -89,6 +188,58 @@ class MyDayPage extends StatelessWidget {
               ],
           ]);
         },
+      );
+}
+
+/// The right-hand filter drawer of My Day. It works on its own copy; nothing changes until Apply.
+class _MyDayFilterDrawer extends StatefulWidget {
+  const _MyDayFilterDrawer({required this.types, required this.days, required this.onApply});
+  final Set<String> types, days;
+  final void Function(Set<String> types, Set<String> days) onApply;
+  @override
+  State<_MyDayFilterDrawer> createState() => _MyDayFilterDrawerState();
+}
+
+class _MyDayFilterDrawerState extends State<_MyDayFilterDrawer> {
+  late Set<String> _types = {...widget.types};
+  late Set<String> _days = {...widget.days};
+
+  Widget _title(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 8), child: Text(t, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary)));
+
+  Widget _chips(List<(String, String)> options, Set<String> picked) => Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final (k, label) in options)
+          FilterChip(label: Text(label), selected: picked.contains(k), visualDensity: VisualDensity.compact, onSelected: (on) => setState(() => on ? picked.add(k) : picked.remove(k))),
+      ]);
+
+  @override
+  Widget build(BuildContext context) => Drawer(
+        child: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+              child: Row(children: [
+                const Expanded(child: Text('Filters', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded)),
+              ]),
+            ),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+                _title('Type (none picked = all)'),
+                _chips(const [('followup', 'Follow-ups'), ('task', 'Tasks'), ('event', 'Events')], _types),
+                _title('Day (none picked = all)'),
+                _chips(const [('overdue', 'Overdue'), ('today', 'Today'), ('tomorrow', 'Tomorrow')], _days),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => setState(() { _types = {}; _days = {}; }), child: const Text('Reset'))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton(onPressed: () { widget.onApply(_types, _days); Navigator.of(context).pop(); }, child: const Text('Apply'))),
+              ]),
+            ),
+          ]),
+        ),
       );
 }
 
@@ -140,7 +291,7 @@ class _DayReportPageState extends State<DayReportPage> {
           final s = _m(d['stats']);
           final tiles = [
             ('Calls', '${s['calls'] ?? 0}'), ('Connected', '${s['connected'] ?? 0}'), ('Follow-ups done', '${s['followups_done'] ?? 0}'), ('Pending', '${s['followups_pending'] ?? 0}'),
-            ('New leads', '${s['new_leads'] ?? 0}'), ('Converted', '${s['conversions'] ?? 0}'), ('Sales', _inr(s['sales_amount'])), ('Worked', '${(((s['worked_minutes'] as num?) ?? 0) ~/ 60)}h ${(((s['worked_minutes'] as num?) ?? 0) % 60).round()}m'),
+            ('New leads', '${s['new_leads'] ?? 0}'), ('Converted', '${s['conversions'] ?? 0}'), ('Sales', _inr(s['sales_amount'])), ('Worked', '${(_n(s['worked_minutes']) ~/ 60)}h ${(_n(s['worked_minutes']) % 60).round()}m'),
           ];
           return ListView(padding: const EdgeInsets.all(16), children: [
             Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: (MediaQuery.of(ctx).size.width - 40) / 2, child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t.$1, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)), Text(t.$2, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))]))))]),
@@ -175,13 +326,13 @@ class FieldVisitsPage extends StatelessWidget {
           if (v.isEmpty) return ListView(children: const [SizedBox(height: 120), AppEmptyState(icon: Icons.explore_outlined, title: 'No visits today', subtitle: 'Check in from a lead\'s page.')]);
           String km(num m) => m >= 1000 ? '${(m / 1000).toStringAsFixed(1)} km' : '${m.round()} m';
           return ListView(padding: const EdgeInsets.all(12), children: [
-            Padding(padding: const EdgeInsets.all(8), child: Text('${v.length} visits · ${km((d['total_m'] as num?) ?? 0)} route', style: const TextStyle(fontWeight: FontWeight.w700))),
+            Padding(padding: const EdgeInsets.all(8), child: Text('${v.length} visits · ${km(_n(d['total_m']))} route', style: const TextStyle(fontWeight: FontWeight.w700))),
             for (var i = 0; i < v.length; i++)
               Card(child: ListTile(
                 onTap: () => ctx.push('/lead-detail/${v[i]['lead_id']}'),
                 leading: CircleAvatar(child: Text('${i + 1}')),
                 title: Text('${v[i]['name']}'),
-                subtitle: Text('${DateFormat('h:mm a').format(DateTime.parse('${v[i]['at']}').toLocal())}${((v[i]['leg_m'] as num?) ?? 0) > 0 ? ' · ${km(v[i]['leg_m'] as num)} from previous' : ''}', style: const TextStyle(fontSize: 12)),
+                subtitle: Text('${DateFormat('h:mm a').format(DateTime.parse('${v[i]['at']}').toLocal())}${_n(v[i]['leg_m']) > 0 ? ' · ${km(_n(v[i]['leg_m']))} from previous' : ''}', style: const TextStyle(fontSize: 12)),
                 trailing: IconButton(icon: const Icon(Icons.map_outlined), onPressed: () => launchUrl(Uri.parse('${v[i]['map']}'), mode: LaunchMode.externalApplication)),
               )),
           ]);
@@ -281,7 +432,7 @@ class _TeamDayPageState extends State<TeamDayPage> {
                   DropdownButton<int?>(
                     value: _user,
                     hint: const Text('All staff'),
-                    items: [const DropdownMenuItem<int?>(value: null, child: Text('All staff')), for (final s in staff) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
+                    items: [const DropdownMenuItem<int?>(value: null, child: Text('All staff')), for (final s in staff) DropdownMenuItem<int?>(value: _n(s['id']).toInt(), child: Text('${s['name']}'))],
                     onChanged: (v) { _user = v; _load(); },
                   ),
                 ]),
@@ -290,7 +441,7 @@ class _TeamDayPageState extends State<TeamDayPage> {
                     SizedBox(width: (MediaQuery.of(context).size.width - 40) / 3, child: Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(k.$1, style: const TextStyle(fontSize: 10.5, color: AppColors.textSecondary)), Text(k.$2, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))])))),
                 ]),
                 const SizedBox(height: 6),
-                if (((t['untouched'] as num?) ?? 0) > 0 || ((t['overdue_followups'] as num?) ?? 0) > 0)
+                if (_n(t['untouched']) > 0 || _n(t['overdue_followups']) > 0)
                   Text('⚠ ${t['untouched'] ?? 0} untouched new leads · ${t['overdue_followups'] ?? 0} overdue follow-ups', style: const TextStyle(fontSize: 12, color: Color(0xFFB45309))),
                 for (final r in rows)
                   Card(

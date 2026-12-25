@@ -12,7 +12,7 @@ class HrLeaveTypesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Leave Types')),
-      floatingActionButton: FloatingActionButton(onPressed: () => _editLeaveType(context), child: const Icon(Icons.add_rounded)),
+      floatingActionButton: FloatingActionButton(heroTag: null, onPressed: () => _editLeaveType(context), child: const Icon(Icons.add_rounded)),
       body: ProviderList(
       provider: hrLeaveTypesAdminProvider,
       emptyLabel: 'No leave types configured',

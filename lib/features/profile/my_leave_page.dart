@@ -62,7 +62,7 @@ class _MyLeavePageState extends ConsumerState<MyLeavePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('My leave')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: _apply,
         icon: const Icon(Icons.add_rounded),
         label: const Text('Apply'),

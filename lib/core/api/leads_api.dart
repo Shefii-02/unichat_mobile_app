@@ -14,6 +14,12 @@ class LeadsApi {
       (await _dio.get(SalesRoutes.leads, queryParameters: query)).data
           as Map<String, dynamic>;
 
+  /// Which Contact details buttons the company shows (Leads Settings on the web): `{ phone_call: true, ivr_call: false, … }`. A missing key = shown.
+  static Future<Map<String, dynamic>> contactActions() async {
+    final d = (await _dio.get('/leads/contact-actions')).data;
+    return Map<String, dynamic>.from((d is Map ? d['data'] : null) as Map? ?? const {});
+  }
+
   /// One lead: `{ lead: {...} }`.
   static Future<Map<String, dynamic>> detail(int id) async =>
       (await _dio.get(SalesRoutes.leadsByLead(id))).data
@@ -166,6 +172,28 @@ class LeadsApi {
   /// Send a WhatsApp message to the lead.
   static Future<Map<String, dynamic>> sendWaChat(Object a0, {Object? data}) =>
       Api.post(SalesRoutes.leadsByLeadWaChatSend(a0), data: data);
+
+  /// Send a photo / video / document, or (voice: true) a voice note, to the lead's WhatsApp chat. [replyTo] is the WhatsApp id of the message answered.
+  static Future<Response> sendWaChatMedia(Object a0, {required String path, required String filename, required String chatId, required int sessionId, bool voice = false, String? replyTo, String? caption}) async =>
+      Api.raw.post(
+        SalesRoutes.leadsByLeadWaChatSendMedia(a0),
+        data: FormData.fromMap({
+          'file': await MultipartFile.fromFile(path, filename: filename),
+          'chat_id': chatId,
+          'session_id': sessionId,
+          if (voice) 'voice': 1,
+          if (replyTo != null && replyTo.isNotEmpty) 'reply_to': replyTo,
+          if (caption != null && caption.isNotEmpty) 'caption': caption,
+        }),
+      );
+
+  /// React to a message in the lead's WhatsApp chat; an empty emoji removes the reaction.
+  static Future<Map<String, dynamic>> reactWaChat(Object a0, {Object? data}) =>
+      Api.post(SalesRoutes.leadsByLeadWaChatReact(a0), data: data);
+
+  /// The real file of one WhatsApp Chat message (bytes + its type) — for the old / large ones the thread list leaves out.
+  static Future<Response> waChatMedia(Object a0, {required Map<String, dynamic> queryParameters}) =>
+      Api.raw.get(SalesRoutes.leadsByLeadWaChatMedia(a0), queryParameters: queryParameters, options: Options(responseType: ResponseType.bytes));
 
   /// Catalog listings (lead form).
   static Future<List<Map<String, dynamic>>> listings({

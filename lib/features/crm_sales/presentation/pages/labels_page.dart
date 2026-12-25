@@ -14,7 +14,7 @@ class LabelsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Labels')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _edit(context, ref, null),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add label'),

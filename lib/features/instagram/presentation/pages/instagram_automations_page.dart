@@ -11,7 +11,7 @@ class InstagramAutomationsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Auto DM Rules')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _editAutomation(context, ref, null),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Automation'),

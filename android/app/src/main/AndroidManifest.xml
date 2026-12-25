@@ -21,8 +21,11 @@
 
     <!-- Biometric unlock (local_auth) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-    <!-- automatic call logging (Settings → Display → "Log my calls automatically"): reads the call history, only sends calls with my own leads -->
-    <uses-permission android:name="android.permission.READ_CALL_LOG"/>
+    <!-- The app never reads or writes the phone's call history and never needs the phone state: calls are placed through the system dialer (tel: links)
+         and logged by hand. Google Play only allows these permissions for a default phone / dialer app, so strip them if any plugin tries to merge them in. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove"/>
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove"/>
 
     <!-- Media attachments use the system Photo Picker (image_picker / file_picker),
          which needs no storage permission. Google Play forbids READ_MEDIA_IMAGES /

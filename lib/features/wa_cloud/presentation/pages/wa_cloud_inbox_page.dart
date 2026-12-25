@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:unichat_mobile_app/features/chat_tools/chat_tools.dart';
 import 'package:flutter/material.dart';
 import 'package:unichat_mobile_app/core/utils/message_label.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
@@ -305,6 +306,7 @@ class _ThreadPageState extends State<WaCloudThreadPage> {
   bool _windowOpen = true;     // false once 24 h have passed since the customer last wrote — then only an approved template can be sent
   final _reply = TextEditingController();
   final _scroll = ScrollController();
+  Map<String, dynamic>? _replyTo;   // {id, who, text} — the message being answered
 
   int get _id => (widget.conversation['id'] as num).toInt();
 
@@ -381,8 +383,8 @@ class _ThreadPageState extends State<WaCloudThreadPage> {
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      await Api.post('/conversations/$_id/messages', data: {'body': text});
-      if (mounted) _reply.clear();
+      await Api.post('/conversations/$_id/messages', data: {'body': text, if (_replyTo != null) 'reply_to': _replyTo!['id']});
+      if (mounted) { _reply.clear(); _replyTo = null; }
     } catch (e) {
       if (mounted) await _onSendRefused(e);
     }
@@ -444,14 +446,54 @@ class _ThreadPageState extends State<WaCloudThreadPage> {
     setState(() => _sending = true);
     final caption = _reply.text.trim();
     try {
-      await Api.raw.post('/conversations/$_id/media', data: FormData.fromMap({'file': await MultipartFile.fromFile(path, filename: name), if (caption.isNotEmpty) 'caption': caption}));
-      if (mounted) _reply.clear();
+      await Api.raw.post('/conversations/$_id/media', data: FormData.fromMap({'file': await MultipartFile.fromFile(path, filename: name), if (caption.isNotEmpty) 'caption': caption, if (_replyTo != null) 'reply_to': _replyTo!['id']}));
+      if (mounted) { _reply.clear(); _replyTo = null; }
     } catch (e) {
       if (mounted) await _onSendRefused(e);
     }
     if (!mounted) return;
     setState(() => _sending = false);
     _load();
+  }
+
+  /// A recorded voice note: the server converts it to the Ogg/Opus WhatsApp plays as a voice message.
+  Future<void> _sendVoice(String path) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      await Api.raw.post('/conversations/$_id/media', data: FormData.fromMap({'file': await MultipartFile.fromFile(path, filename: 'voice-note.m4a'), 'voice': 1, if (_replyTo != null) 'reply_to': _replyTo!['id']}));
+      if (mounted) _replyTo = null;
+    } catch (e) {
+      if (mounted) await _onSendRefused(e);
+    }
+    if (!mounted) return;
+    setState(() => _sending = false);
+    _load();
+  }
+
+  Future<void> _pickEmoji() async {
+    final e = await showEmojiPicker(context);
+    if (e != null) _reply.text = _reply.text + e;
+  }
+
+  /// Long-press a message: reply to it, or react with an emoji (a reaction is kept on the message itself).
+  Future<void> _onLongPress(Rec m) async {
+    if ('${m['wa_message_id'] ?? ''}'.isEmpty || m['status'] == 'failed') return;
+    final c = m['content'];
+    final current = c is Map ? c['my_reaction'] as String? : null;
+    final choice = await showMessageActions(context, current: current);
+    if (choice == null || !mounted) return;
+    if (choice.reply) {
+      setState(() => _replyTo = {'id': m['id'], 'who': m['direction'] == 'outbound' ? 'yourself' : str(_conv['contact_name'] ?? (_conv['contact'] is Map ? (_conv['contact'] as Map)['name'] : null) ?? _conv['phone'], 'customer'), 'text': _text(m)});
+      return;
+    }
+    try {
+      final r = await Api.raw.post('/conversations/$_id/messages/${m['id']}/react', data: {'emoji': choice.emoji ?? ''});
+      final saved = (r.data as Map?)?['message'];
+      if (mounted && saved is Map) setState(() { m['content'] = saved['content'] ?? m['content']; });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
+    }
   }
 
   /// Send an approved template — allowed any time (it is what WhatsApp always accepts, including after the 24-hour window).
@@ -579,11 +621,13 @@ class _ThreadPageState extends State<WaCloudThreadPage> {
             child: const Text('More than 24 hours since the customer wrote. You can still send a message or a file — WhatsApp may refuse it; if so, use the template button.',
                 style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E))),
           ),
+        if (_replyTo != null) ChatReplyBar(who: '${_replyTo!['who']}', text: '${_replyTo!['text']}', onCancel: () => setState(() => _replyTo = null)),
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(4, 6, 8, 8),
             child: Row(children: [
+              IconButton(tooltip: 'Emoji', onPressed: _sending ? null : _pickEmoji, icon: const Icon(Icons.emoji_emotions_outlined)),
               // attach a photo / video / audio / document, or send an approved template — any time
               IconButton(tooltip: 'Attach', onPressed: _sending ? null : _attach, icon: const Icon(Icons.attach_file_rounded)),
               IconButton(tooltip: 'Send a template', onPressed: _sendTemplate, icon: const Icon(Icons.description_outlined)),
@@ -592,16 +636,20 @@ class _ThreadPageState extends State<WaCloudThreadPage> {
                   controller: _reply,
                   minLines: 1,
                   maxLines: 4,
+                  onChanged: (_) => setState(() {}),
                   textInputAction: TextInputAction.newline,
                   decoration: const InputDecoration(isDense: true, hintText: 'Type a reply…'),
                 ),
               ),
-              IconButton(
-                onPressed: _sending ? null : _send,
-                icon: _sending
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.send_rounded),
-              ),
+              if (_reply.text.trim().isNotEmpty)
+                IconButton(
+                  onPressed: _sending ? null : _send,
+                  icon: _sending
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.send_rounded),
+                )
+              else
+                VoiceRecordButton(busy: _sending, onRecorded: _sendVoice),
             ]),
           ),
         ),
@@ -618,11 +666,11 @@ class _ThreadPageState extends State<WaCloudThreadPage> {
     final mediaType = '${m['type'] ?? ''}';
     final hasMedia = media != null && '${media['url'] ?? ''}'.isNotEmpty;
     final textColor = Theme.of(context).colorScheme.onSurface;
-    return Align(
-      alignment: out ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
+    final quote = c is Map && c['reply_to'] is Map ? c['reply_to'] as Map : null;
+    final mine = c is Map ? c['my_reaction'] as String? : null;
+    final bubble = Container(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-        margin: const EdgeInsets.symmetric(vertical: 3),
+        margin: EdgeInsets.only(top: 3, bottom: mine == null ? 3 : 14),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: out ? AppPalette.accent.withValues(alpha: 0.14) : Theme.of(context).colorScheme.surface,
@@ -630,6 +678,7 @@ class _ThreadPageState extends State<WaCloudThreadPage> {
           border: Border.all(color: failed ? AppPalette.danger : context.lineColor),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (quote != null) QuotedMessage(who: quote['direction'] == 'outbound' ? 'You' : 'Customer', text: '${quote['body'] ?? ''}'.isNotEmpty ? '${quote['body']}' : _mediaLabel('${quote['type'] ?? ''}')),
           if (hasMedia) InboxMedia(type: mediaType, media: media, textColor: textColor),
           if (hasMedia && text.isNotEmpty) const SizedBox(height: 6),
           if (text.isNotEmpty) Text(text),
@@ -640,6 +689,15 @@ class _ThreadPageState extends State<WaCloudThreadPage> {
           ),
           if (failed && str(m['failure_reason'], '').isNotEmpty)
             Text('Failed: ${m['failure_reason']}', style: const TextStyle(color: AppPalette.danger, fontSize: 11)),
+        ]),
+      );
+    return Align(
+      alignment: out ? Alignment.centerRight : Alignment.centerLeft,
+      child: GestureDetector(
+        onLongPress: () => _onLongPress(m),
+        child: Stack(clipBehavior: Clip.none, children: [
+          bubble,
+          if (mine != null) Positioned(bottom: 0, right: out ? 8 : null, left: out ? null : 8, child: ReactionBadge(mine)),
         ]),
       ),
     );

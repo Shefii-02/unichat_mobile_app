@@ -1,4 +1,5 @@
 // ignore_for_file: use_build_context_synchronously
+import 'package:unichat_mobile_app/core/widgets/brand_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -93,7 +94,7 @@ class ContactDetailPage extends ConsumerWidget {
                             'https://wa.me/${phone.replaceAll(RegExp(r'[^0-9]'), '')}'),
                         mode: LaunchMode.externalApplication,
                       );
-                    }),
+                    }, image: const WhatsAppBrandIcon()),
                     _act(context, Icons.trending_up_rounded, 'New lead',
                         () => _createLead(context, ref, c)),
                     _act(context, Icons.edit_rounded, 'Edit',
@@ -155,12 +156,12 @@ class ContactDetailPage extends ConsumerWidget {
   }
 
   Widget _act(BuildContext context, IconData icon, String label,
-      VoidCallback onTap) {
+      VoidCallback onTap, {Widget? image}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Column(
         children: [
-          IconButton.filledTonal(onPressed: onTap, icon: Icon(icon)),
+          image != null ? InkWell(onTap: onTap, borderRadius: BorderRadius.circular(12), child: SizedBox(width: 48, height: 48, child: image)) : IconButton.filledTonal(onPressed: onTap, icon: Icon(icon)),
           const SizedBox(height: 4),
           Text(label, style: const TextStyle(fontSize: 11)),
         ],

@@ -22,7 +22,7 @@ class DealsPage extends ConsumerWidget {
     final async = ref.watch(crmDealsProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Deal Pipelines')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _addDeal(context, ref),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New deal'),

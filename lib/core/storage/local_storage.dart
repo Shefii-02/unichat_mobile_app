@@ -40,7 +40,7 @@ class LocalStorage {
   /// reset the theme and language, and forgot the device id so every login registered the phone as a brand-new device.
   static const _deviceLevelKeys = {
     kThemeMode, kLanguage, kBiometric, kBioSensitive, kOnboardingSeen, kDeviceUid, kDeviceName, kPushToken,
-    kAppLockSetupPromptSeen, kEdgeToEdge, kAutoCallLog, kAutoCallLogLast,
+    kAppLockSetupPromptSeen, kEdgeToEdge,
   };
 
   /// Sign-out: forget the signed-in person's cached data (profile, hidden modules, sticky notes …) but keep the phone's own settings.
@@ -62,6 +62,4 @@ class LocalStorage {
   static const kPushToken = 'push_token';
   static const kAppLockSetupPromptSeen = 'app_lock_setup_prompt_seen';
   static const kEdgeToEdge = 'edge_to_edge_enabled';
-  static const kAutoCallLog = 'auto_call_log_enabled';
-  static const kAutoCallLogLast = 'auto_call_log_last_ms';
 }

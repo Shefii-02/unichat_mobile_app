@@ -21,6 +21,8 @@ import 'package:unichat_mobile_app/features/auth/presentation/pages/device_login
 import 'package:unichat_mobile_app/features/onboarding/onboarding_page.dart';
 import 'package:unichat_mobile_app/features/home/home_page.dart';
 import 'package:unichat_mobile_app/features/sales_tools/my_leads_page.dart';
+import 'package:unichat_mobile_app/features/sticky/sticky_pages.dart';
+import 'package:unichat_mobile_app/features/sales_tools/sales_activity_page.dart';
 import 'package:unichat_mobile_app/features/sales_tools/sales_team_pages.dart';
 import 'package:unichat_mobile_app/features/quick_actions/quick_actions_page.dart';
 import 'package:unichat_mobile_app/features/hub/module_hub_page.dart';
@@ -649,6 +651,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/my-leads', builder: (_, s) => MyLeadsPage(filter: s.uri.queryParameters['filter'])),   // Home cards → ?filter=new|follow_ups|missed|…
       GoRoute(path: '/sales-team/:kind', builder: (_, s) => SalesTeamListPage(kind: s.pathParameters['kind']!)),
       GoRoute(path: '/my-day', builder: (_, __) => const MyDayPage()),
+      GoRoute(path: '/sticky-notes', builder: (_, __) => const StickyNotesPage()),
+      GoRoute(path: '/todo', builder: (_, __) => const TodoPage()),
+      GoRoute(path: '/sales-activity', builder: (_, s) => SalesActivityPage(staffId: int.tryParse(s.uri.queryParameters['staff'] ?? ''), team: s.uri.queryParameters['team'] == '1')),
       GoRoute(path: '/my-earnings', builder: (_, __) => const MyEarningsPage()),
       GoRoute(path: '/day-report', builder: (_, __) => const DayReportPage()),
       GoRoute(path: '/field-visits', builder: (_, __) => const FieldVisitsPage()),

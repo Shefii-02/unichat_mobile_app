@@ -14,7 +14,7 @@ class SegmentsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Segments')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _addSegment(context, ref),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New segment'),

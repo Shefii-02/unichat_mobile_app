@@ -1,3 +1,4 @@
+import 'package:unichat_mobile_app/core/utils/dial.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
@@ -1447,7 +1448,7 @@ class _MessageBubble extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ListTile(title: Text('${m['contact_name']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('${m['contact_phone'] ?? ''}')),
                 if ('${m['contact_phone'] ?? ''}'.isNotEmpty) ...[
-                  ListTile(leading: const Icon(Icons.call_rounded), title: const Text('Call'), onTap: () { Navigator.pop(context); launchUrl(Uri.parse('tel:${m['contact_phone']}')); }),
+                  ListTile(leading: const Icon(Icons.call_rounded), title: const Text('Call'), onTap: () { Navigator.pop(context); launchUrl(Uri.parse(dialUrl(m['contact_phone']))); }),
                   ListTile(leading: const Icon(Icons.copy_rounded), title: const Text('Copy number'), onTap: () { Navigator.pop(context); Clipboard.setData(ClipboardData(text: '${m['contact_phone']}')); }),
                 ],
               ]),

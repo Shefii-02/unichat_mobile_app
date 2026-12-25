@@ -5,7 +5,6 @@ import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:unichat_mobile_app/features/workspace_home/ws_style.dart';
 
 const _indigo = Color(0xFF231F5C);
-const _grey = Color(0xFF5B5A6B);
 const _months = [
   'Jan',
   'Feb',
@@ -99,10 +98,10 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
             padding: const EdgeInsets.only(left: 16),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: _grey,
+                color: context.mutedColor,
               ),
             ),
           ),
@@ -163,7 +162,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardSurface,
         borderRadius: BorderRadius.circular(12),
         border: Border(
           left: BorderSide(
@@ -196,7 +195,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
                         sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: _grey),
+                        style: TextStyle(fontSize: 12, color: context.mutedColor),
                       ),
                   ],
                 ),
@@ -208,7 +207,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
                     _when(it['at']),
                     style: TextStyle(
                       fontSize: 11,
-                      color: overdue ? const Color(0xFFC0392B) : _grey,
+                      color: overdue ? const Color(0xFFC0392B) : context.mutedColor,
                     ),
                   ),
                   if (overdue)
@@ -237,7 +236,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       _ => 'leads',
     };
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5F8),
+      backgroundColor: context.pageGround,
       appBar: AppBar(
         backgroundColor: _indigo,
         foregroundColor: Colors.white,
@@ -247,7 +246,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       body: Column(
         children: [
           Container(
-            color: const Color(0xFFF4F5F8),
+            color: context.pageGround,
             padding: const EdgeInsets.only(bottom: 6),
             child: Column(
               children: [
@@ -282,9 +281,9 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
                               padding: const EdgeInsets.only(bottom: 8),
                               child: Text(
                                 '$_total $noun',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: _grey,
+                                  color: context.mutedColor,
                                 ),
                               ),
                             ),

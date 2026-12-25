@@ -12,7 +12,7 @@ class KnowledgeBasePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Knowledge Base')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, 
         onPressed: () => _add(context, ref),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add content'),

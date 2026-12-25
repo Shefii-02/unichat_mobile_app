@@ -51,11 +51,20 @@ class _PlanSetupState extends State<_PlanSetup> {
   final List<DateTime> _dates = [];
   final List<TextEditingController> _amts = [];
   bool _busy = false;
+  // the first installment can be taken right now — mark it paid with how it was paid (same as the web "Enroll" sheet)
+  bool _paidNow = false;
+  final _paidAmt = TextEditingController();
+  final _paidRef = TextEditingController();
+  DateTime _paidOn = DateTime.now();
+  String _paidMethod = 'UPI';
+  static const _methods = ['UPI', 'Cash', 'Card', 'Bank transfer', 'Cheque', 'Other'];
 
   @override
   void dispose() {
     _total.dispose();
     _count.dispose();
+    _paidAmt.dispose();
+    _paidRef.dispose();
     for (final c in _amts) {
       c.dispose();
     }
@@ -79,7 +88,10 @@ class _PlanSetupState extends State<_PlanSetup> {
   }
 
   double get _sum => _amts.fold(0.0, (a, c) => a + _n(c.text));
-  bool get _ok => _amts.isNotEmpty && (_sum - _n(_total.text)).abs() < 0.01;
+  double get _first1 => _amts.isEmpty ? 0 : _n(_amts.first.text);
+  double get _payAmt => _paidAmt.text.trim().isEmpty ? _first1 : _n(_paidAmt.text);
+  bool get _paidOk => !_paidNow || (_payAmt > 0 && _payAmt <= _first1 + 0.009);   // a part payment is fine, more than installment #1 is not
+  bool get _ok => _amts.isNotEmpty && (_sum - _n(_total.text)).abs() < 0.01 && _paidOk;
 
   Future<void> _save() async {
     setState(() => _busy = true);
@@ -91,8 +103,24 @@ class _PlanSetupState extends State<_PlanSetup> {
       }),
       success: 'Installment plan saved',
     );
+    if (ok && _paidNow) await _recordFirstPayment();
     if (mounted) setState(() => _busy = false);
     if (ok && mounted) Navigator.pop(context, true);
+  }
+
+  /// The plan is saved; now record the first installment as paid. If that fails the plan stays and the person is told where to record it.
+  Future<void> _recordFirstPayment() async {
+    try {
+      final plan = await InstallmentsApi.forLead(widget.leadId);
+      final list = (plan['installments'] as List? ?? const []).whereType<Map>().toList();
+      if (list.isEmpty) return;
+      await InstallmentsApi.pay(list.first['id'], data: {
+        'amount': _payAmt, 'late_fee_amount': 0, 'paid_on': _iso(_paidOn), 'method': _paidMethod,
+        if (_paidRef.text.trim().isNotEmpty) 'reference': _paidRef.text.trim(),
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Plan saved, but the first payment was not recorded (${apiErrorMessage(e)}) — record it from the Installments tab.')));
+    }
   }
 
   @override
@@ -148,7 +176,44 @@ class _PlanSetupState extends State<_PlanSetup> {
                     SizedBox(width: 110, child: TextField(controller: _amts[i], keyboardType: TextInputType.number, decoration: const InputDecoration(prefixText: '₹', border: OutlineInputBorder(), isDense: true), onChanged: (_) => setState(() {}))),
                   ]),
                 ),
-              Text('Adds up to ${money(_sum)} of ${money(_n(_total.text))}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _ok ? Colors.green.shade700 : Colors.red.shade600)),
+              Text('Adds up to ${money(_sum)} of ${money(_n(_total.text))}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: (_sum - _n(_total.text)).abs() < 0.01 ? Colors.green.shade700 : Colors.red.shade600)),
+              const SizedBox(height: 6),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('First installment is already paid', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                subtitle: const Text('Mark it paid now, with how it was paid', style: TextStyle(fontSize: 12)),
+                value: _paidNow,
+                onChanged: (v) => setState(() => _paidNow = v),
+              ),
+              if (_paidNow)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.green.withValues(alpha: 0.3))),
+                  child: Column(children: [
+                    TextField(controller: _paidAmt, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Amount paid (₹)', hintText: '$_first1'.replaceAll(RegExp(r'\.0+$'), ''), border: const OutlineInputBorder(), isDense: true,
+                        errorText: _payAmt > _first1 + 0.009 ? 'More than installment 1 (${money(_first1)})' : null,
+                        helperText: _payAmt > 0 && _payAmt < _first1 - 0.009 ? 'Part payment — ${money(_first1 - _payAmt)} stays due' : null)),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.event_rounded, size: 18),
+                      label: Text('Paid on ${_fmtDate(_iso(_paidOn))}'),
+                      onPressed: () async {
+                        final p = await showDatePicker(context: context, initialDate: _paidOn, firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime.now());
+                        if (p != null) setState(() => _paidOn = p);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: _paidMethod,
+                      decoration: const InputDecoration(labelText: 'Method', border: OutlineInputBorder(), isDense: true),
+                      items: [for (final m in _methods) DropdownMenuItem(value: m, child: Text(m))],
+                      onChanged: (v) => setState(() => _paidMethod = v ?? _paidMethod),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(controller: _paidRef, maxLength: 100, decoration: const InputDecoration(labelText: 'Reference no.', hintText: 'Transaction id / receipt no.', border: OutlineInputBorder(), isDense: true, counterText: '')),
+                  ]),
+                ),
             ],
             const SizedBox(height: 14),
             Row(children: [

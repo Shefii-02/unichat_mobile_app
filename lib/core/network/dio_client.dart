@@ -4,6 +4,7 @@ import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import '../constants/api_constants.dart';
 import '../storage/secure_storage.dart';
 import '../storage/local_storage.dart';
+import 'connectivity_service.dart' show isConnectionProblem;
 
 class DioClient {
   DioClient._();
@@ -19,6 +20,10 @@ class DioClient {
   /// file).
   static void Function()? onAuthFailure;
 
+  /// Called when a request could not reach the server (no connection, a timeout, or a 502 / 503 / 504). The app uses it to re-check the
+  /// connection straight away instead of waiting for its next timer tick. Set once at bootstrap, like [onAuthFailure].
+  static void Function()? onConnectionProblem;
+
   static Dio _buildDio(String baseUrl) {
     final dio = Dio(BaseOptions(
       baseUrl: baseUrl,
@@ -28,6 +33,10 @@ class DioClient {
     ));
 
     dio.interceptors.add(_AuthInterceptor());
+    dio.interceptors.add(InterceptorsWrapper(onError: (err, handler) {
+      if (isConnectionProblem(err)) onConnectionProblem?.call();
+      handler.next(err);
+    }));
     if (kDebugMode) {
       // responseBody stays off: a Laravel 500 dumps a multi-hundred-line PHP
       // stack trace, and PrettyDioLogger prints it synchronously, janking the

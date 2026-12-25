@@ -22,7 +22,7 @@ class StaffTeamPage extends ConsumerWidget {
       // "Add staff" and every per-row action below previously rendered unconditionally —
       // reachable by anyone who could open this page at all (staff.view), not just staff.manage.
       floatingActionButton: PermissionGuard.can('staff.manage')
-          ? FloatingActionButton.extended(
+          ? FloatingActionButton.extended(heroTag: null, 
               onPressed: () => _edit(context, ref, null),
               icon: const Icon(Icons.person_add_alt_1_rounded),
               label: const Text('Add staff'),

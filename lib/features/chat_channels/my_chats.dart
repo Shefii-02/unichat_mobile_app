@@ -1,11 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:unichat_mobile_app/features/leads/presentation/widgets/lead_detail_tabs.dart' show OutlinePills;
-import 'package:unichat_mobile_app/core/theme/mockup_palette.dart';
 import 'package:unichat_mobile_app/core/widgets/app_empty_state.dart';
 import 'package:unichat_mobile_app/features/instagram/presentation/pages/instagram_inbox_page.dart';
 import 'package:unichat_mobile_app/core/utils/message_label.dart';
+import 'package:unichat_mobile_app/features/chat_channels/wa_style.dart';
 import 'package:unichat_mobile_app/features/modules/_shared.dart';
 import 'package:unichat_mobile_app/features/wa_agent/presentation/pages/widget_chats_page.dart';
 import 'package:unichat_mobile_app/features/wa_cloud/presentation/pages/wa_cloud_inbox_page.dart';
@@ -124,6 +124,10 @@ class _MyChatsPageState extends ConsumerState<MyChatsPage> {
   String _sub = 'all';      // WA Cloud status tab: all · unread · unassigned (All chats only) · read · closed
   Map<String, dynamic> _stateCounts = {};
   Map<String, dynamic> _counts = {};
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  Timer? _debounce;
+  String _sort = 'new';       // new · old · name · unread — applied on the phone to what the server sent
+  bool _unreadOnly = false;   // Instagram / Messenger: the Unread pill (WA Cloud asks the server for state=unread instead)
 
   String get _key => widget.channel.key;
   int? get _sid => widget.source?.id;
@@ -136,6 +140,7 @@ class _MyChatsPageState extends ConsumerState<MyChatsPage> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -171,10 +176,39 @@ class _MyChatsPageState extends ConsumerState<MyChatsPage> {
         final t = q.toLowerCase();
         rows = rows.where((r) => '${r['participant_username'] ?? ''}${r['visitor_name'] ?? ''}${r['visitor_phone'] ?? ''}'.toLowerCase().contains(t)).toList();
       }
+      if (_unreadOnly && _key != 'wa_cloud') rows = rows.where((r) => _fields(r).unread > 0).toList();
+      rows = _sorted(rows);
       if (mounted) setState(() { _rows = rows; _error = null; });
     } catch (e) {
       if (mounted) setState(() => _error = apiErrorMessage(e));
     }
+  }
+
+  /// When this chat last moved (every channel names it differently).
+  DateTime _ts(Map<String, dynamic> r) {
+    for (final k in ['last_message_at', 'last_activity_at', 'updated_at', 'created_at']) {
+      final d = DateTime.tryParse('${r[k] ?? ''}');
+      if (d != null) return d;
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  List<Map<String, dynamic>> _sorted(List<Map<String, dynamic>> rows) {
+    final out = [...rows];
+    switch (_sort) {
+      case 'old':
+        out.sort((a, b) => _ts(a).compareTo(_ts(b)));
+      case 'name':
+        out.sort((a, b) => _fields(a).title.toLowerCase().compareTo(_fields(b).title.toLowerCase()));
+      case 'unread':
+        out.sort((a, b) {
+          final c = _fields(b).unread.compareTo(_fields(a).unread);
+          return c != 0 ? c : _ts(b).compareTo(_ts(a));
+        });
+      default:
+        out.sort((a, b) => _ts(b).compareTo(_ts(a)));
+    }
+    return out;
   }
 
   ({String title, String sub, int unread, String at}) _fields(Map<String, dynamic> r) {
@@ -232,55 +266,68 @@ class _MyChatsPageState extends ConsumerState<MyChatsPage> {
   Widget build(BuildContext context) {
     final st = channelStyle(_key);
     final title = widget.source == null || widget.channel.sources.length <= 1 ? widget.channel.label : '${widget.channel.label} · ${widget.source!.label}';
+    final canScope = _key != 'wa_chat'; // WA Chat only ever lists my leads
+    final filters = (canScope && _allChats ? 1 : 0) + (_sort != 'new' ? 1 : 0);
+
+    // the pills under the search bar: WA Cloud has its status tabs with counts; Instagram / Messenger have Unread; the others have none
+    List<String> pills = const [];
+    int pillIndex = 0;
+    ValueChanged<int> onPill = (_) {};
+    if (_key == 'wa_cloud') {
+      final keys = ['all', 'unread', if (_allChats) 'unassigned', 'starred', 'read', 'closed'];
+      String label(String k) {
+        final n = k == 'unassigned' ? _counts['unassigned'] : k == 'starred' ? _counts['starred'] : _stateCounts[k];
+        final name = {'all': 'All', 'unread': 'Unread', 'unassigned': 'Unassigned', 'starred': 'Starred', 'read': 'Read', 'closed': 'Closed'}[k]!;
+        return n == null ? name : '$name $n';
+      }
+      pills = [for (final k in keys) label(k)];
+      pillIndex = keys.indexOf(_sub).clamp(0, keys.length - 1);
+      onPill = (i) { setState(() { _sub = keys[i]; _rows = null; }); _load(); };
+    } else if (_key == 'instagram' || _key == 'messenger') {
+      pills = const ['All', 'Unread'];
+      pillIndex = _unreadOnly ? 1 : 0;
+      onPill = (i) { setState(() { _unreadOnly = i == 1; _rows = null; }); _load(); };
+    }
+
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      key: _scaffoldKey,
+      appBar: AppBar(
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.w800, color: st.color)),
+        actions: [
+          IconButton(
+            tooltip: 'Filter and sort',
+            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+            icon: Badge(isLabelVisible: filters > 0, label: Text('$filters'), child: const Icon(Icons.tune_rounded)),
+          ),
+        ],
+      ),
+      endDrawer: _ChatFilterDrawer(
+        canScope: canScope,
+        allChats: _allChats,
+        sort: _sort,
+        onApply: (all, sort) {
+          setState(() {
+            _allChats = all;
+            _sort = sort;
+            if (!all && _sub == 'unassigned') _sub = 'all';
+            _rows = null;
+          });
+          _load();
+        },
+      ),
       body: Column(children: [
-        // WA Cloud: two tabs — all chats, or only the ones assigned to me (the underline marks the open one)
-        if (_key == 'wa_cloud' || _key == 'instagram' || _key == 'messenger' || _key == 'widget')
-          Row(children: [
-            for (final (label, all) in [('All chats', true), ('Assigned to me', false)])
-              Expanded(
-                child: InkWell(
-                  onTap: () { if (_allChats != all) { setState(() { _allChats = all; _rows = null; if (!all && _sub == 'unassigned') _sub = 'all'; }); _load(); } },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _allChats == all ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 2.5))),
-                    child: Text(label, style: TextStyle(fontWeight: _allChats == all ? FontWeight.w800 : FontWeight.w500, color: _allChats == all ? null : context.mutedColor)),
-                  ),
-                ),
-              ),
-          ]),
-        // WA Cloud status tabs with their counts — Unread · Unassigned (All chats only) · Read · Closed
-        if (_key == 'wa_cloud')
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Builder(builder: (_) {
-              final keys = ['all', 'unread', if (_allChats) 'unassigned', 'starred', 'read', 'closed'];
-              String label(String k) {
-                final n = k == 'unassigned' ? _counts['unassigned'] : k == 'starred' ? _counts['starred'] : _stateCounts[k];
-                final name = {'all': 'All', 'unread': 'Unread', 'unassigned': 'Unassigned', 'starred': '★ Starred', 'read': 'Read', 'closed': 'Closed'}[k]!;
-                return n == null ? name : '$name $n';
-              }
-              return OutlinePills(
-                labels: [for (final k in keys) label(k)],
-                index: keys.indexOf(_sub).clamp(0, keys.length - 1),
-                onChanged: (i) { setState(() { _sub = keys[i]; _rows = null; }); _load(); },
-              );
-            }),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(
-            controller: _search,
-            decoration: const InputDecoration(hintText: 'Search name or number…', prefixIcon: Icon(Icons.search), isDense: true),
-            onSubmitted: (_) => _load(),
-            onChanged: (v) { if (v.isEmpty) _load(); },
-          ),
+        WaSearchBar(
+          controller: _search,
+          hint: 'Search name or number',
+          onChanged: (_) {
+            _debounce?.cancel();
+            _debounce = Timer(const Duration(milliseconds: 350), _load);   // live: the list follows what is typed
+          },
         ),
+        if (pills.isNotEmpty) WaPills(labels: pills, index: pillIndex, onChanged: onPill),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-          child: Align(alignment: Alignment.centerLeft, child: Text(_key != 'wa_chat' && _allChats ? 'Every chat you can see' : 'Only chats assigned to me', style: TextStyle(fontSize: 11.5, color: context.mutedColor))),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Align(alignment: Alignment.centerLeft, child: Text(canScope && _allChats ? 'Every chat you can see' : 'Only chats assigned to me', style: TextStyle(fontSize: 11.5, color: context.mutedColor))),
         ),
         Expanded(
           child: _error != null
@@ -288,32 +335,21 @@ class _MyChatsPageState extends ConsumerState<MyChatsPage> {
               : _rows == null
                   ? const Center(child: CircularProgressIndicator())
                   : _rows!.isEmpty
-                      ? AppEmptyState(icon: Icons.forum_outlined, title: 'No chats', subtitle: _key != 'wa_chat' && _allChats ? 'There are no chats here yet.' : 'Nothing is assigned to you here.')
+                      ? AppEmptyState(icon: Icons.forum_outlined, title: _search.text.trim().isNotEmpty ? 'No matches' : 'No chats', subtitle: _search.text.trim().isNotEmpty ? 'No chat matches "${_search.text.trim()}".' : (canScope && _allChats ? 'There are no chats here yet.' : 'Nothing is assigned to you here.'))
                       : RefreshIndicator(
                           onRefresh: _load,
-                          child: ListView.separated(
+                          child: ListView.builder(
                             itemCount: _rows!.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
                             itemBuilder: (_, i) {
                               final f = _fields(_rows![i]);
-                              return ListTile(
+                              return WaChatTile(
+                                title: f.title,
+                                subtitle: f.sub,
+                                time: f.at,
+                                unread: f.unread,
+                                starred: _rows![i]['starred'] == true,
+                                color: st.color,
                                 onTap: () => _open(_rows![i]),
-                                leading: CircleAvatar(backgroundColor: st.color.withValues(alpha: 0.12), child: Icon(st.icon, color: st.color, size: 20)),
-                                title: Text(f.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text(f.sub, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                  Row(mainAxisSize: MainAxisSize.min, children: [
-                                    if (_rows![i]['starred'] == true) const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B))),
-                                    Text(f.at, style: TextStyle(fontSize: 11, color: context.mutedColor)),
-                                  ]),
-                                  if (f.unread > 0)
-                                    Container(
-                                      margin: const EdgeInsets.only(top: 4),
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                      decoration: BoxDecoration(color: st.color, borderRadius: BorderRadius.circular(10)),
-                                      child: Text('${f.unread}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
-                                    ),
-                                ]),
                               );
                             },
                           ),
@@ -322,4 +358,61 @@ class _MyChatsPageState extends ConsumerState<MyChatsPage> {
       ]),
     );
   }
+}
+
+/// The right-hand filter drawer: which chats (all I can see / assigned to me) and the order. Nothing changes until Apply.
+class _ChatFilterDrawer extends StatefulWidget {
+  const _ChatFilterDrawer({required this.canScope, required this.allChats, required this.sort, required this.onApply});
+  final bool canScope, allChats;
+  final String sort;
+  final void Function(bool allChats, String sort) onApply;
+  @override
+  State<_ChatFilterDrawer> createState() => _ChatFilterDrawerState();
+}
+
+class _ChatFilterDrawerState extends State<_ChatFilterDrawer> {
+  late bool _all = widget.allChats;
+  late String _sort = widget.sort;
+
+  Widget _title(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 8), child: Text(t, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)));
+
+  @override
+  Widget build(BuildContext context) => Drawer(
+        child: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+              child: Row(children: [
+                const Expanded(child: Text('Filter and sort', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded)),
+              ]),
+            ),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+                if (widget.canScope) ...[
+                  _title('Show'),
+                  SegmentedButton<bool>(
+                    segments: const [ButtonSegment(value: false, label: Text('Assigned to me')), ButtonSegment(value: true, label: Text('All chats'))],
+                    selected: {_all},
+                    onSelectionChanged: (v) => setState(() => _all = v.first),
+                  ),
+                ],
+                _title('Sort by'),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final (k, label) in const [('new', 'Newest first'), ('old', 'Oldest first'), ('name', 'Name A–Z'), ('unread', 'Unread first')])
+                    ChoiceChip(label: Text(label), selected: _sort == k, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => _sort = k)),
+                ]),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => setState(() { _all = false; _sort = 'new'; }), child: const Text('Reset'))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton(onPressed: () { widget.onApply(_all, _sort); Navigator.of(context).pop(); }, child: const Text('Apply'))),
+              ]),
+            ),
+          ]),
+        ),
+      );
 }
